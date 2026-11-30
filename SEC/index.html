@@ -294,6 +294,11 @@ html.in-nexus .top,html.in-nexus header,html.in-nexus .topbar{padding-right:56px
 .btn-dark{background:var(--ink);border-color:var(--ink);color:#fff;}
 .greq-row{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:11px 0;border-bottom:1px solid var(--line);font-size:12px;}
 .greq-row .m{flex:1;min-width:220px;}
+.gicons{display:flex;gap:6px;align-items:center}
+.gicon{width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--line);background:#fff;border-radius:6px;cursor:pointer;color:var(--ink,#1a2540);padding:0}
+.gicon:hover{background:var(--paper)}.gicon svg{width:16px;height:16px}
+.gicon.del{color:#b3261e;border-color:#e6b8b4}.gicon.del:hover{background:#fbeceb}.gicon.ret{color:#1e7a3c;border-color:#b5d9c0}.gicon.ret:hover{background:#eaf6ee}
+.gdel-head{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--slate);cursor:pointer}
 /* ===== Gate Pass Control (Approvals + HOD Setting) ===== */
 .nav-badge{margin-left:auto;background:var(--stamp-red);color:#fff;font-size:9px;font-weight:700;border-radius:9px;padding:1px 6px;}
 .gpc-sub{color:var(--slate);font-size:12px;margin:-14px 0 18px;max-width:760px;line-height:1.5;}
@@ -385,11 +390,11 @@ html.in-nexus .top,html.in-nexus header,html.in-nexus .topbar{padding-right:56px
     <div class="nav-group-label">Tracking</div>
     <div class="nav-item" data-page="transit" onclick="showPage('transit')">🚚 Material Transit</div>
     <div class="nav-item" data-page="gatepass" onclick="showPage('gatepass')">🎫 Gate Pass</div>
-    <div class="nav-item hidden" id="nav-backup" data-page="backup" onclick="showPage('backup')">💾 Backup &amp; Clear</div>
     <div class="nav-divider hidden" id="nav-gpc-div"></div>
     <div class="nav-group-label hidden" id="nav-gpc-label">Gate Pass Control</div>
     <div class="nav-item hidden" id="nav-gpappr" data-page="gpappr" onclick="showPage('gpappr')">✅ Approvals<span class="nav-badge hidden" id="gpc-badge">0</span></div>
     <div class="nav-item hidden" id="nav-hodset" data-page="hodset" onclick="showPage('hodset')">👤 HOD Setting</div>
+    <div class="nav-item hidden" id="nav-backup" data-page="backup" onclick="showPage('backup')">💾 Backup &amp; Clear</div>
 
     <div class="nav-spacer"></div>
     <div class="role-chip">Signed in as<br><b id="role-label-sidebar">Security</b><br><span class="logout-link" onclick="logout()">Sign out</span></div>
@@ -602,7 +607,7 @@ html.in-nexus .top,html.in-nexus header,html.in-nexus .topbar{padding-right:56px
               <div><label class="field-label">Time Out <span class="req">*</span></label><input type="time" id="g-timeout"></div>
               <div><label class="field-label">Permission Time <span class="req">*</span></label><select id="g-perm" onchange="onPermChange()"></select>
                 <input type="number" id="g-perm-other" class="hidden" min="1" max="1440" style="margin-top:8px" placeholder="Minutes (saved for next time)"></div>
-              <div style="grid-column:span 2"><label class="field-label">Reason <span class="req">*</span></label><input type="text" id="g-reason" placeholder="Reason for going out"></div>
+              <div style="grid-column:span 2"><label class="field-label">Reason <span class="req">*</span></label><select id="g-reason-sel" onchange="onGReason()"><option value="">Select reason</option><option>Personal Work</option><option>Office Work</option><option>Medical Emergency</option><option>Family - Medical Emergency</option><option>Going Out for Lunch</option><option>Going to Attend Function</option><option>Going to Bank</option><option>Going to Child's School</option><option>Going to Child's - Parents Meeting</option><option>Going to Government Office</option><option value="__other">Others</option></select><input type="text" id="g-reason" class="hidden" style="margin-top:8px" placeholder="Type the reason for going out"></div>
               <div class="hidden"><input type="text" id="g-approver"></div>
               <div id="g-gpno-wrap" class="hidden"><label class="field-label">Gate Pass No.</label><input type="text" id="g-gpno" readonly placeholder="Auto on Print" style="background:var(--paper);font-family:'IBM Plex Mono',monospace;font-weight:600"></div>
               <div id="g-pk-wrap" class="hidden"><label class="field-label">Signed Gate Pass <span class="req">*</span></label><div id="pk-g"></div></div>
@@ -1683,7 +1688,7 @@ function resetPassForm(pre){
   const np=nowParts(); $(pre+'-date').value=np.date; $(pre+'-timeout').value=np.time;
   $(pre+'-name').value=''; $(pre+'-reason').value=''; $(pre+'-approver').value=COMPANY.manager; $(pre+'-perm').value=''; $(pre+'-perm-other').value=''; onPermChange(pre); $(pre+'-dept').value=''; $(pre+'-dept-other').value=''; onGDeptChange(pre);
   $(pre+'-gpno').value=''; gfs[pre]={no:null,sig:null}; setPicker(pre,null);
-  if(pre==='g'){ GF.replaceId=null; ['g-empid','g-desig','g-unit'].forEach(i=>{ $(i).value=''; }); gFormMode('new'); }
+  if(pre==='g'){ gSetReason(''); GF.replaceId=null; ['g-empid','g-desig','g-unit'].forEach(i=>{ $(i).value=''; }); gFormMode('new'); }
 }
 function readPass(needSigned,pre){
   pre=pre||'g'; const one=pre==='o', gf=gfs[pre];
@@ -2335,7 +2340,7 @@ async function startBackup(type,val,clear,includeOpen){
    GATE PASS CONTROL: HOD Setting + Approvals (works through secured database functions)
    ============================================================ */
 let GPC = { me:null, rows:[], now:null, timer:null };
-const GPC_ERR = { not_allowed:'You do not have access to this.', not_allowed_now:'This request is no longer waiting for you. It may already have been handled. The list is refreshed.', reason_needed:'Please write the reason.', gateway_hod_exists:'This department already has a HOD in the Gateway.', not_in_department:'That person is not in this department.', not_found:'Request not found.' };
+const GPC_ERR = { not_allowed:'You do not have access to this.', not_allowed_now:'This request is no longer waiting for you. It may already have been handled. The list is refreshed.', reason_needed:'Please write the reason.', gateway_hod_exists:'This department already has a HOD in the Gateway.', not_in_department:'That person is not in this department.', not_found:'Request not found.', not_deletable:'This pass is already finished and cannot be deleted.' };
 const gpcFmtDT = v => v ? new Date(v).toLocaleString('en-IN',{timeZone:IST,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:true}) : '';
 const gpcFmtT = v => v ? new Date(v).toLocaleTimeString('en-IN',{timeZone:IST,hour:'2-digit',minute:'2-digit',hour12:true}) : '';
 const gpcFmtD = v => v ? new Date(v+'T00:00:00').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}) : '';
@@ -2406,7 +2411,7 @@ function gpcAsk(opts){
   ok.onclick=async()=>{
     let reason=$('gpc-m-txt').value.trim(); if(opts.select){ const sv=$('gpc-m-sel').value; reason=(sv?sv+(reason?' - '+reason:''):reason); }
     if(reason.length<3){ $('gpc-m-err').textContent='Please write the reason.'; $('gpc-m-err').style.display='block'; return; }
-    ok.disabled=true; try{ await gpcCall(opts.id,opts.action,reason); closeModal('gpc-modal'); toast(opts.done); }catch(e){ $('gpc-m-err').textContent=e.message||String(e); $('gpc-m-err').style.display='block'; }
+    ok.disabled=true; try{ await (opts.call?opts.call(reason):gpcCall(opts.id,opts.action,reason)); closeModal('gpc-modal'); toast(opts.done); }catch(e){ $('gpc-m-err').textContent=e.message||String(e); $('gpc-m-err').style.display='block'; }
     ok.disabled=false; gpcLoadQueue(true);
   };
   openModal('gpc-modal');
@@ -2436,7 +2441,10 @@ async function gpcSaveHod(dept){
 /* ============================================================
    GATE PASS: new request -> HOD -> Manager -> print, sign, save
    ============================================================ */
-const GF = { emp:'onroll', pno:'cp', finalId:null, finalRow:null, replaceId:null, emps:[], routeT:null };
+const GF = { showDel:false, emp:'onroll', pno:'cp', finalId:null, finalRow:null, replaceId:null, emps:[], routeT:null };
+const G_REASONS=["Personal Work", "Office Work", "Medical Emergency", "Family - Medical Emergency", "Going Out for Lunch", "Going to Attend Function", "Going to Bank", "Going to Child's School", "Going to Child's - Parents Meeting", "Going to Government Office"];
+function onGReason(){ const v=$('g-reason-sel').value, t=$('g-reason'); if(v==='__other'){ t.classList.remove('hidden'); t.value=''; t.focus(); } else { t.classList.add('hidden'); t.value=v; } }
+function gSetReason(r){ const sel=$('g-reason-sel'), t=$('g-reason'); r=r||''; if(!r){ sel.value=''; t.value=''; t.classList.add('hidden'); } else if(G_REASONS.includes(r)){ sel.value=r; t.value=r; t.classList.add('hidden'); } else { sel.value='__other'; t.value=r; t.classList.remove('hidden'); } }
 function setGEmp(m){ GF.emp=m; const sel=$('g-emp'); if(sel) sel.value=m; gFillNames(); }
 async function gRefreshEmps(btn){
   if(btn){ btn.disabled=true; btn.textContent='Refreshing…'; }
@@ -2458,7 +2466,7 @@ function gFormMode(mode){
   $('g-gpno-wrap').classList.toggle('hidden',!fin); $('g-pk-wrap').classList.toggle('hidden',!fin);
   $('g-send').classList.toggle('hidden',fin); $('g-print').classList.toggle('hidden',!fin || GF.pno==='co'); $('g-print').disabled=!fin;
   $('g-save').classList.toggle('hidden',!fin); $('g-save').disabled=true;
-  ['g-name','g-empid','g-desig','g-dept','g-dept-other','g-unit','g-date','g-timeout','g-perm','g-perm-other','g-reason'].forEach(i=>{ $(i).disabled=fin; });
+  ['g-name','g-empid','g-desig','g-dept','g-dept-other','g-unit','g-date','g-timeout','g-perm','g-perm-other','g-reason','g-reason-sel'].forEach(i=>{ $(i).disabled=fin; });
   $('g-emp').disabled=fin;
   $('g-title').textContent = fin ? 'Approved Gate Pass — print, sign and save' : (GF.replaceId?'Edit and send again':'New Two Way Pass (employee will return)');
   if(!fin){ if(!GF.replaceId) $('g-banner').classList.add('hidden'); $('g-gpno').value=''; $('g-gpno').readOnly=GF.pno!=='co'; }
@@ -2517,26 +2525,58 @@ function gStageChip(p){
   if(st==='pending_hod') return '<span class="gpc-tag wait">Waiting for HOD</span>';
   if(st==='pending_manager') return '<span class="gpc-tag wait">Waiting for Manager</span>';
   if(st==='approved') return '<span class="gpc-tag green">Approved</span>';
+  if(st==='deleted') return '<span class="gpc-tag red">Deleted</span>';
   return '<span class="gpc-tag red">Denied</span>';
 }
+const GI={edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  del:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>',
+  ret:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>'};
+function gIsMine(p){ const n=GPC.me&&GPC.me.name; return !!(n && p.created_by===n); }
+function gCanEdit(p){ return (p.approval_stage==='pending_hod'||p.approval_stage==='pending_manager') && (gIsMine(p)||gpcIsMgr()); }
+function gShowDeleted(){ GF.showDel=!GF.showDel; renderGReq(); }
 function renderGReq(){
   const box=$('greq-body'); if(!box) return;
-  const list=passes.filter(p=>p.pass_type!=='one_way' && !((p.approval_stage||'approved')==='approved' && p.gp_no)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const all=passes.filter(p=>p.pass_type!=='one_way' && !((p.approval_stage||'approved')==='approved' && p.gp_no));
+  const list=all.filter(p=>p.approval_stage!=='deleted').sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const gone=gpcIsMgr()?all.filter(p=>p.approval_stage==='deleted').sort((a,b)=>new Date(b.deleted_at||b.created_at)-new Date(a.deleted_at||a.created_at)):[];
   $('count-greq').textContent=list.length+(list.length===1?' request':' requests');
-  if(!list.length){ box.innerHTML='<div class="gpc-empty">No requests waiting. Send a new request above.</div>'; return; }
-  box.innerHTML=list.map(p=>{
+  const mgr=gpcIsMgr();
+  let h=list.length?list.map(p=>{
     let act='', note='';
     if(p.approval_stage==='approved'){ act='<button class="btn btn-dark" onclick="gOpenFinal(\''+p.id+'\')">Print / Continue</button>'; note=p.override_by?'<div class="gpc-meta">Approved by '+escapeHtml(p.override_by)+' on behalf of HOD — '+escapeHtml(p.override_reason||'')+'</div>':'<div class="gpc-meta">HOD '+escapeHtml(p.hod_name||'-')+' · Manager '+escapeHtml(p.mgr_name||'-')+'</div>'; }
     else if(p.approval_stage==='denied'){ act='<button class="btn btn-ghost" onclick="gOpenResend(\''+p.id+'\')">Edit &amp; send again</button>'; note='<div class="gpc-meta" style="color:var(--stamp-red)"><b>Denied by '+escapeHtml(p.denied_by||'-')+':</b> '+escapeHtml(p.deny_reason||'')+'</div>'; }
-    return '<div class="greq-row"><div class="m"><div>'+gStageChip(p)+'<b>'+escapeHtml(p.emp_name||'')+'</b> · '+escapeHtml(p.department||'')+'</div><div class="gpc-meta">Out '+gpcFmtT(p.time_out)+' · '+(p.permission_mins||0)+' min · '+escapeHtml(p.reason||'')+'</div>'+note+'</div>'+act+'</div>';
-  }).join('');
+    let ic=''; if(gCanEdit(p)) ic+='<button class="gicon" title="Edit" aria-label="Edit" onclick="gOpenEdit(\''+p.id+'\')">'+GI.edit+'</button>';
+    if(mgr) ic+='<button class="gicon del" title="Delete" aria-label="Delete" onclick="gDelete(\''+p.id+'\')">'+GI.del+'</button>';
+    return '<div class="greq-row"><div class="m"><div>'+gStageChip(p)+'<b>'+escapeHtml(p.emp_name||'')+'</b> · '+escapeHtml(p.department||'')+'</div><div class="gpc-meta">Out '+gpcFmtT(p.time_out)+' · '+(p.permission_mins||0)+' min · '+escapeHtml(p.reason||'')+'</div>'+note+'</div>'+act+(ic?'<div class="gicons">'+ic+'</div>':'')+'</div>';
+  }).join(''):'<div class="gpc-empty">No requests waiting. Send a new request above.</div>';
+  if(mgr && gone.length){
+    h+='<div class="gdel-head" onclick="gShowDeleted()">'+(GF.showDel?'▾':'▸')+' Deleted ('+gone.length+') — Manager / Admin only</div>';
+    if(GF.showDel) h+=gone.map(p=>'<div class="greq-row" style="opacity:.8"><div class="m"><div>'+gStageChip(p)+'<b>'+escapeHtml(p.emp_name||'')+'</b> · '+escapeHtml(p.department||'')+'</div><div class="gpc-meta">Out '+gpcFmtT(p.time_out)+' · '+(p.permission_mins||0)+' min · '+escapeHtml(p.reason||'')+'</div><div class="gpc-meta" style="color:var(--stamp-red)">Deleted by '+escapeHtml(p.deleted_by||'-')+(p.deleted_at?' · '+gpcFmtDT(p.deleted_at):'')+(p.delete_reason?' — '+escapeHtml(p.delete_reason):'')+'</div></div><div class="gicons"><button class="gicon ret" title="Retrieve" aria-label="Retrieve" onclick="gRetrieve(\''+p.id+'\')">'+GI.ret+'</button></div></div>').join('');
+  }
+  box.innerHTML=h;
+}
+async function gAfterChange(){ try{ await store.loadAll(); renderAll(); }catch(e){} try{ if(gpcIsMgr()) gpcLoadQueue(true); }catch(e){} }
+function gDelete(id){
+  const p=passes.find(x=>x.id===id)||{};
+  gpcAsk({id,action:'delete',title:'Delete this gate pass',who:(p.emp_name||'')+' · '+(p.department||'')+'  ·  It moves to Deleted and can be retrieved later.',label:'Reason for deleting',ph:'Why is it deleted?',btn:'Delete',cls:'btn-no',done:'Deleted. You can retrieve it from the Deleted list.',
+    call:async(reason)=>{ const {data,error}=await sb.rpc('sec_gp_delete',{p_id:id,p_reason:reason}); if(error) throw error; if(!data||!data.ok) throw new Error(GPC_ERR[data&&data.error]||'Could not delete.'); await gAfterChange(); }});
+}
+async function gRetrieve(id){
+  try{ const {data,error}=await sb.rpc('sec_gp_restore',{p_id:id}); if(error) throw error; if(!data||!data.ok) throw new Error(GPC_ERR[data&&data.error]||'Could not retrieve.'); toast('Retrieved. It is back in the requests list.'); await gAfterChange(); }
+  catch(e){ toast(e.message||String(e)); }
+}
+function gOpenEdit(id){
+  const p=passes.find(x=>x.id===id); if(!p) return;
+  resetPassForm('g'); GF.replaceId=id; gFillFrom(p); setGPno(p.pno_mode||'cp'); gFormMode('new');
+  const b=$('g-banner'); b.className='gpc-banner'; b.innerHTML='<span><b>Editing this request.</b> When you send it, approval starts again and the HOD is told.</span><button class="btn btn-sm btn-ghost" onclick="GF.replaceId=null;resetPassForm(\'g\')">Cancel</button>';
+  $('sec-gform').classList.remove('collapsed'); $('sec-gform').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function gFillFrom(p){
   $('g-name').value=p.emp_name||''; $('g-empid').value=p.emp_id||''; $('g-desig').value=p.designation||''; $('g-unit').value=p.unit||'';
   const d=$('g-dept'); const opt=[...d.options].find(o=>o.value===p.department); if(opt) d.value=p.department; else { d.value='Others'; $('g-dept-other').value=p.department||''; } onGDeptChange();
   const np=istParts(p.time_out); $('g-date').value=np.date; $('g-timeout').value=np.time;
   const pm=String(p.permission_mins); const po=[...$('g-perm').options].find(o=>o.value===pm); if(po){ $('g-perm').value=pm; $('g-perm-other').value=''; } else { $('g-perm').value='other'; $('g-perm-other').value=pm; } onPermChange();
-  $('g-reason').value=p.reason||''; $('g-approver').value=p.approver_name||COMPANY.manager;
+  gSetReason(p.reason); $('g-approver').value=p.approver_name||COMPANY.manager;
   GF.emp=p.emp_type||'onroll'; $('g-emp').value=GF.emp;
 }
 function gOpenFinal(id){
