@@ -979,7 +979,7 @@ function decodeEmbeddedHtml(b64){
   (function takeGatewayPass(){
     try {
       const m = /[#&]gw=([^&]+)/.exec(location.hash || '');
-      if(m){ localStorage.setItem(TOKEN_KEY, decodeURIComponent(m[1])); try { sessionStorage.setItem('nx_via_gw','1'); } catch(e2){} try { const o = /[#&]open=([^&]+)/.exec(location.hash || ''); window.__gwOpen = o ? decodeURIComponent(o[1]) : null; } catch(e3){} history.replaceState(null, '', location.pathname + location.search); }
+      if(m){ localStorage.setItem(TOKEN_KEY, decodeURIComponent(m[1])); try { sessionStorage.setItem('nx_via_gw','1'); } catch(e2){} try { const o = /[#&]open=([^&]+)/.exec(location.hash || ''); window.__gwOpen = o ? decodeURIComponent(o[1]) : null; const pgm = /[#&]page=([^&]+)/.exec(location.hash || ''); window.__gwPage = pgm ? decodeURIComponent(pgm[1]) : null; } catch(e3){} history.replaceState(null, '', location.pathname + location.search); }
     } catch(e){}
   })();
   let sessionTimer = null;
@@ -1733,7 +1733,7 @@ function decodeEmbeddedHtml(b64){
     if(m.type === 'nexus-shown'){ veilOff(); return; }
     if(m.type === 'nexus-ready'){ veilReady = true;
       const tk = getToken(); if(!tk) return;              // department-password users keep the app's own login
-      frame.contentWindow.postMessage({ type: 'nexus-session', token: tk }, origin);
+      frame.contentWindow.postMessage({ type: 'nexus-session', token: tk, page: window.__gwPage || null }, origin); window.__gwPage = null;
     } else if(m.type === 'nexus-home'){
       document.getElementById('btnHomeFromPortal').click();
     }

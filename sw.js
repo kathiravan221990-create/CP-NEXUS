@@ -23,7 +23,7 @@ self.addEventListener('notificationclick', e => {
   const target = new URL((e.notification.data && e.notification.data.url) || HOME, self.location.origin).href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
     const want = decodeURIComponent(new URL(target).pathname);
-    for (const c of list) { if (decodeURIComponent(new URL(c.url).pathname) === want && 'focus' in c) return c.focus(); }
+    for (const c of list) { if (decodeURIComponent(new URL(c.url).pathname) === want && 'focus' in c) { if (target.indexOf('?') > -1 && 'navigate' in c) return c.navigate(target).then(w => w && w.focus()).catch(() => c.focus()); return c.focus(); } }
     return self.clients.openWindow(target);
   }));
 });

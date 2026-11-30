@@ -369,7 +369,7 @@ function hideL(){if(--spin<=0){spin=0;clearTimeout(spinT);$('#loader').style.dis
 const busy=async f=>{showL();try{return await f()}finally{hideL()}};
 
 /* ---------- state ---------- */
-let wc=[],rq=[],docs=[],settings={},filter='ALL',q='',sig={};
+let wc=[],rq=[],docs=[],settings={},filter='ALL',q='',sig={},gp=[];
 const rqById=id=>rq.find(r=>r.id===id),wcById=id=>wc.find(t=>t.id===id);
 const ageTxt=ts=>{const m=Math.max(0,Math.floor((Date.now()-new Date(ts).getTime())/60000));if(m<60)return m+' min';const h=Math.floor(m/60);if(h<24)return h+' h '+(m%60)+' m';const d=Math.floor(h/24);return d+' d '+(h%24)+' h'};
 
@@ -424,6 +424,7 @@ async function load(quiet){
    jobs.push(sbq('req_settings?select=*').then(a=>{settings=Object.fromEntries((a||[]).map(x=>[x.key,x.value]))},e=>{}));
   }
   if(ME.role==='manager')jobs.push(empLoad().then(()=>{},e=>{em=[];warns.push('New employees could not be read: '+e.message)}));
+  if(ME.role==='manager')jobs.push(sbq('rpc/sec_gp_queue',{method:'POST',body:'{}'}).then(d=>{gp=(d&&d.ok?d.rows:[]).filter(x=>x.approval_stage==='pending_hod'||x.approval_stage==='pending_manager')},e=>{gp=[];warns.push('Gate passes could not be read: '+e.message)}));
   await Promise.all(jobs);
  };
  if(quiet)await go();else await busy(go);
@@ -465,19 +466,20 @@ async function emDecide(id,act){const c=($('#emc').value||'').trim();if(act==='r
 /* ---------- render ---------- */
 const rqAmt=()=>rq.reduce((s,r)=>s+Number(r.amount||0),0),wcAmt=()=>wc.reduce((s,t)=>s+Number(t.quoted_amount||0),0);
 function render(){
- const emP=em.filter(x=>x.status==='PENDING');const n=wc.length+rq.length+emP.length;
+ const emP=em.filter(x=>x.status==='PENDING');const n=wc.length+rq.length+emP.length+gp.length;
  document.title=(n?'('+n+') ':'')+'CP Approvals';
- const IC={ALL:'&#128203;',WC:'&#128295;',RQ:'&#128722;',EM:'&#128119;'};
+ const IC={ALL:'&#128203;',WC:'&#128295;',RQ:'&#128722;',EM:'&#128119;',GP:'&#127903;'};
  const fb=(k,c,l)=>`<button class="fb${filter===k?' on':''}" onclick="filter='${k}';render()"><i class="fe">${IC[k]}</i><span>${l}</span><b>${c}</b></button>`;
- $('#tiles').innerHTML=`<div class="fbs">${fb('ALL',n,'All')}${fb('WC',wc.length,'Work Card')}${fb('RQ',rq.length,'Requisition')}${ME&&ME.role==='manager'?fb('EM',emP.length,'New Employee'):''}</div>`;
+ $('#tiles').innerHTML=`<div class="fbs">${fb('ALL',n,'All')}${fb('WC',wc.length,'Work Card')}${fb('RQ',rq.length,'Requisition')}${ME&&ME.role==='manager'?fb('EM',emP.length,'New Employee'):''}${ME&&ME.role==='manager'?fb('GP',gp.length,'Gate Pass'):''}</div>`;
  const s=q.trim().toLowerCase();
  let items=[];
- if(filter!=='RQ'&&filter!=='EM')wc.forEach(t=>items.push({k:'WC',id:t.id,ts:t.raised_at,t}));
- if(filter!=='WC'&&filter!=='EM')rq.forEach(r=>items.push({k:'RQ',id:r.id,ts:new Date(r.raised_at||r.created_at).getTime(),t:r}));
+ if(filter!=='RQ'&&filter!=='EM'&&filter!=='GP')wc.forEach(t=>items.push({k:'WC',id:t.id,ts:t.raised_at,t}));
+ if(filter!=='WC'&&filter!=='EM'&&filter!=='GP')rq.forEach(r=>items.push({k:'RQ',id:r.id,ts:new Date(r.raised_at||r.created_at).getTime(),t:r}));
+ if(ME&&ME.role==='manager'&&(filter==='ALL'||filter==='GP'))gp.forEach(x=>items.push({k:'GP',id:x.id,ts:new Date(x.created_at||0).getTime(),t:x}));
  if(ME&&ME.role==='manager'&&(filter==='ALL'||filter==='EM'))emP.forEach(x=>items.push({k:'EM',id:x.emp_id,ts:new Date(x.prepared_at||0).getTime(),t:x}));
  if(s)items=items.filter(i=>JSON.stringify(i.t).toLowerCase().includes(s));
- const gr={WC:0,RQ:1,EM:2};items.sort((a,b)=>gr[a.k]-gr[b.k]||a.ts-b.ts);
- $('#list').innerHTML=items.length?items.map(i=>i.k==='WC'?wcCard(i.t):i.k==='EM'?emCard(i.t):rqCard(i.t)).join(''):`<div class="empty"><big>&#9989;</big>${n?'Nothing matches your search.':'Nothing is waiting for your approval.'}</div>`;
+ const gr={WC:0,RQ:1,EM:2,GP:3};items.sort((a,b)=>gr[a.k]-gr[b.k]||a.ts-b.ts);
+ $('#list').innerHTML=items.length?items.map(i=>i.k==='WC'?wcCard(i.t):i.k==='EM'?emCard(i.t):i.k==='GP'?gpCard(i.t):rqCard(i.t)).join(''):`<div class="empty"><big>&#9989;</big>${n?'Nothing matches your search.':'Nothing is waiting for your approval.'}</div>`;
 }
 function wcCard(t){
  const l2=Number(t.lvl||1)===2;
@@ -494,6 +496,35 @@ function rqCard(r){
  <div class="acm">${esc(r.material)}</div><div class="acs">${esc(sub)}</div>
  <div class="acf"><b class="amt">${inr(r.amount)}</b><button class="btn sm dark" onclick="rqView('${r.id}')">&#128065; View</button><button class="btn sm ok" onclick="rqApproveAsk('${r.id}')">&#10003; Approve</button><button class="btn sm red" onclick="rqRejectAsk('${r.id}')">&#10005; Reject</button></div></div>`;
 }
+
+
+/* ---------- Gate Pass (Security Tracking) : HOD cleared, or waiting on the HOD ---------- */
+const gpT=v=>v?new Date(v).toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hour12:true}):'';
+function gpWait(x){return Math.max(0,Math.round((Date.now()-new Date(x.created_at).getTime())/60000))}
+function gpCard(x){
+ const waitHod=x.approval_stage==='pending_hod',m=gpWait(x),late=waitHod&&m>15;
+ const sub=[x.department,'Out '+gpT(x.time_out),(x.permission_mins||0)+' min','Requested by '+(x.created_by||'-')].filter(Boolean).join(' · ');
+ const tag=waitHod?`<span class="tp" style="${late?'background:#e9a23b;color:#000;border-color:#e9a23b':''}">WAITING FOR HOD ${m} MIN</span>`:`<span class="tp">GATE PASS</span>`;
+ const note=waitHod?'':`<div class="acs" style="color:#8be8ab">Cleared by HOD ${esc(x.hod_name||'-')}</div>`;
+ const btns=waitHod?`<button class="btn sm" style="background:transparent;border:1.5px solid #3fbf79;color:#6fd39a" onclick="gpAsk('${x.id}','override')">Approve for HOD</button><button class="btn sm" style="background:#B23A2E;color:#fff" onclick="gpAsk('${x.id}','deny')">&#10005; Deny</button>`
+  :`<button class="btn sm" style="background:#1F7A4D;color:#fff" onclick="gpAsk('${x.id}','approve')">&#10003; Approve</button><button class="btn sm" style="background:#B23A2E;color:#fff" onclick="gpAsk('${x.id}','deny')">&#10005; Deny</button>`;
+ return `<div class="ac rq" style="${late?'border-left-color:#e9a23b':''}"><div class="ach">${tag}<b class="no">${esc(x.emp_name)}</b><span class="age">waiting ${m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'}</span></div>
+ <div class="acm">Reason: ${esc(x.reason||'')}</div><div class="acs">${esc(sub)}</div>${note}<div class="acf">${btns}</div></div>`;
+}
+function gpAsk(id,act){const x=gp.find(g=>g.id===id);if(!x)return;
+ const who=esc(x.emp_name)+' &middot; '+esc(x.department||'');
+ if(act==='approve'){openModal(`<h3>Approve gate pass</h3><div style="font-size:13px">${who}</div><div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn" style="background:#1F7A4D;color:#fff" onclick="gpDecide('${id}','approve')">Approve</button></div>`);return}
+ if(act==='override'){openModal(`<h3>Approve on behalf of the HOD</h3><div style="font-size:13px">${who}<br>This is stamped on the pass and the HOD is told.</div><label>Reason *</label><select id="gpr" style="width:100%;padding:10px;border-radius:8px"><option>HOD on leave</option><option>HOD not reachable</option><option>HOD in a meeting / away from the plant</option><option>Urgent / emergency</option></select><label>Note (optional)</label><textarea id="gpc" placeholder="Optional"></textarea><div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn" style="background:#1F7A4D;color:#fff" onclick="gpDecide('${id}','override')">Approve for HOD</button></div>`);return}
+ openModal(`<h3>Deny gate pass</h3><div style="font-size:13px">${who}</div><label>Reason * (the requester will see it)</label><textarea id="gpc" placeholder="Why is it denied?"></textarea><div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn" style="background:#B23A2E;color:#fff" onclick="gpDecide('${id}','deny')">Deny</button></div>`);
+}
+async function gpDecide(id,act){
+ let reason=null;
+ if(act==='deny'){reason=($('#gpc').value||'').trim();if(reason.length<3){toast('Enter a reason');return}}
+ if(act==='override'){const a=$('#gpr').value,b=($('#gpc').value||'').trim();reason=a+(b?' - '+b:'')}
+ try{const d=await busy(()=>sbq('rpc/sec_gp_decide',{method:'POST',body:JSON.stringify({p_id:id,p_action:act,p_reason:reason})}));
+  if(!d||!d.ok)throw new Error(({reason_needed:'Enter a reason',not_allowed_now:'Already handled by someone else',not_allowed:'Not allowed'})[d&&d.error]||'Could not save');
+  toast(act==='deny'?'Denied':'Approved');closeModal()}catch(e){toast(String(e.message).slice(0,110));closeModal()}
+ await load(true)}
 
 /* ---------- modal / preview ---------- */
 function openModal(h){const m=$('#modal');m.innerHTML='<div class="mbox">'+h+'</div>';m.style.display='flex'}

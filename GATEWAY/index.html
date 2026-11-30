@@ -562,6 +562,7 @@ function nxTiles(res){
         var see;
         if(r.portal_id==="portal_links") see=(res.isSuper===true);
         else if(res.isAdmin===true||res.role==="manager") see=true;
+        else if(res.isHod===true&&r.portal_id==="security_tracking") see=true; /* a HOD approves gate passes in Security Tracking */
         else see=Array.isArray(r.allowed_depts)&&r.allowed_depts.indexOf(res.role)>-1;
         var link=!!r.url||(lk?!!lk[r.portal_id]:!!NX_LIVE_FALLBACK[r.portal_id]); /* a tile with a live link is REAL TIME; no link = uploaded file */
         if(see) tiles.push({id:r.portal_id,title:r.title,link:link});
@@ -576,7 +577,7 @@ function nxCheck(login,pw){
   return jf(NX_URL+"/rest/v1/rpc/nexus_login",{method:"POST",headers:H,body:JSON.stringify({p_username:login,p_password:pw})}).then(function(a){
     if(!a.ok||!a.json||!a.json.ok) return null;
     var u=a.json.user||{};
-    var res={must:u.must_change_password===true,name:u.display_name,role:u.role_id,roleName:u.role_name,isAdmin:u.is_admin===true||u.role_id==='manager',isSuper:u.is_super===true,token:a.json.token,tiles:null};
+    var res={must:u.must_change_password===true,name:u.display_name,role:u.role_id,roleName:u.role_name,isAdmin:u.is_admin===true||u.role_id==='manager',isSuper:u.is_super===true,isHod:u.is_hod===true,token:a.json.token,tiles:null};
     return nxTiles(res).then(function(t){ if(t) res.tiles=t; return res; });
   }).catch(function(){return null});
 }
@@ -786,7 +787,7 @@ $("form").onsubmit=function(e){
     var dn=me.ws?me.ws.dept:(NX_DEPT_NAME[me.nx.role]||me.nx.roleName||me.nx.role); $("dd").value=dn||"";
     btn.disabled=true; btn.textContent="Welcome, "+(((me.ws&&me.ws.name)||(me.nx&&me.nx.name)||me.login)+"").split(" ")[0];
     waterDrop(innerWidth/2,innerHeight/2,true);
-    setTimeout(function(){ btn.disabled=false; btn.textContent="Sign in"; show($("login"),false); show($("home"),true); render(); bellStart(); setTimeout(ipCheckPrompt,600);
+    setTimeout(function(){ btn.disabled=false; btn.textContent="Sign in"; show($("login"),false); show($("home"),true); render(); if(gwDeepLink()) return; bellStart(); setTimeout(ipCheckPrompt,600);
       if(!me.oos&&((me.ws&&me.ws.must)||(me.nx&&me.nx.must))) openPw(true); },REDUCED?0:900);
   });
 };
@@ -843,6 +844,18 @@ document.addEventListener("visibilitychange",function(){ if(!document.hidden) gw
 /* a clear message on the login page when a saved login has expired (instead of a silent logout) */
 function gwExpNote(){ try{ var e=$("err"); if(e){ e.textContent="Your session expired. Please log in again."; show(e,true); } }catch(x){} }
 function wsSharedWrite(j){ try{ if(j&&j.access_token&&j.refresh_token) localStorage.setItem(WS_SHARED_KEY,JSON.stringify(j)); }catch(e){} }
+/* alert links: ?open=security_tracking&page=gpappr opens that tile (a HOD tapping an alert lands on Approvals) */
+function gwDeepLink(){
+  try{
+    var q=new URLSearchParams(location.search), o=q.get('open'), pg=q.get('page')||'';
+    if(o!=='security_tracking') return false;
+    if(!(me&&me.nx&&me.nx.token)) return false;
+    if(!(me.nx.tiles||[]).some(function(t){return t.id===o;})) return false;
+    history.replaceState(null,'',location.pathname);
+    var u=handoffUrl("CP NEXUS",NX_APP,o)+(pg==='gpappr'?"&page=gpappr":"");
+    window.location.assign(u); return true;
+  }catch(e){ return false; }
+}
 function gwRestore(){
   var raw=null; try{raw=JSON.parse(localStorage.getItem(GW_KEY)||"null");}catch(e){}
   if(!raw||!raw.login||(!raw.ws&&!raw.nx)){gwClear();return;}
@@ -883,7 +896,7 @@ function gwRestore(){
     var oosR=null;
     if(!(r[0]&&r[1])){ if(!sideIsAdmin(r[0],r[1])){gwClear();gwExpNote();return;} oosR=r[0]?"CP NEXUS":"CP WORKSPACE"; }
     me={login:raw.login,ws:r[0],nx:r[1],oos:oosR,exp:!!oosR}; gwSave();
-    show($("login"),false); show($("home"),true); render(); bellStart(); setTimeout(ipCheckPrompt,600);
+    show($("login"),false); show($("home"),true); render(); if(gwDeepLink()) return; bellStart(); setTimeout(ipCheckPrompt,600);
   });
 }
 function openFs(title,sub){ $("fsT").textContent=title; $("fsS").textContent=sub; $("fsBody").innerHTML=""; show($("fs"),true); document.body.style.overflow="hidden"; }
@@ -1337,7 +1350,7 @@ var NEXUS_CONFIG={portals:[],departments:[]};
       wrap.appendChild(box);
 
       const tw = mk('div', 'nxu-tw'); const tbl = mk('table', 'nxu-tbl');
-      const hr = mk('tr'); ['Person', 'Display name', 'Department', 'Can open', 'CP WORKSPACE login', 'Status', 'Last sign-in', 'Actions'].forEach(function(h){ hr.appendChild(mk('th', '', h)); });
+      const hr = mk('tr'); ['Person', 'Display name', 'Department', 'HOD', 'Can open', 'CP WORKSPACE login', 'Status', 'Last sign-in', 'Actions'].forEach(function(h){ hr.appendChild(mk('th', '', h)); });
       const th = mk('thead'); th.appendChild(hr); tbl.appendChild(th);
       const tb = mk('tbody'); tbl.appendChild(tb); tw.appendChild(tbl); wrap.appendChild(tw);
       const empty = mk('p', 'nxu-hint', 'No one matches. Change the search or filters.'); empty.style.display = 'none'; empty.style.marginTop = '12px'; wrap.appendChild(empty);
@@ -1407,7 +1420,15 @@ var NEXUS_CONFIG={portals:[],departments:[]};
         const cWs = mk('td'); const hasWs = !!WS.byLogin[u.username];
         if(!WS.canWrite) cWs.appendChild(mk('span', 'sub', 'Not checked'));
         else cWs.appendChild(mk('span', 'nxu-pill ' + (hasWs ? 'on' : 'off'), hasWs ? 'Has login' : 'Missing'));
-        [c1, c2, c3, cOpen, cWs, c4, c5, c6].forEach(function(c){ tr.appendChild(c); });
+        const cHod = mk('td'); const hw = mk('label', 'nxu-sw'); const hcb = mk('input'); hcb.type = 'checkbox'; hcb.checked = u.is_hod === true;
+        const hst = mk('span', 'nxu-pill ' + (hcb.checked ? 'on' : 'off'), hcb.checked ? 'HOD' : '-'); hw.appendChild(hcb); hw.appendChild(hst); cHod.appendChild(hw);
+        hcb.addEventListener('change', async function(){
+          const want = hcb.checked; hcb.disabled = true;
+          const r = await adminCall('nexus_admin_set_hod', { p_username: u.username, p_is_hod: want });
+          if(!r.ok){ hcb.checked = !want; hcb.disabled = false; box.insertBefore(note('HOD not saved: ' + errText(r) + ' Nothing was changed.', true), box.firstChild); return; }
+          await refresh(note(want ? u.username + ' is now the HOD of ' + (roleName[u.role_id] || u.role_id) + '. Any previous HOD of that department was cleared.' : u.username + ' is no longer a HOD.', false));
+        });
+        [c1, c2, c3, cHod, cOpen, cWs, c4, c5, c6].forEach(function(c){ tr.appendChild(c); });
         tb.appendChild(tr);
         rows.push({ tr: tr, u: u, name: name, rs: rs, acb: acb });
       });
