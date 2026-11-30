@@ -2050,7 +2050,7 @@ async function buildPdf(title, subtitle, sections, filename){
   for(let i=1;i<=n;i++){
     doc.setPage(i); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...SLATEC);
     doc.setDrawColor(216,217,211); doc.setLineWidth(0.3); doc.line(M,H-11,W-M,H-11);
-    doc.text('Classic Pack Private Limited  |  Security Tracking  |  Internal use only',M,H-6.5);
+    doc.text('Classic Pack  |  Security Tracking  |  Internal use only',M,H-6.5);
     doc.text('Page '+i+' of '+n,W-M,H-6.5,{align:'right'});
   }
   doc.save(filename+'_'+nowParts().date+'.pdf');
