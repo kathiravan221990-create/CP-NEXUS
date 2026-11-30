@@ -583,14 +583,13 @@ html.in-nexus .top,html.in-nexus header,html.in-nexus .topbar{padding-right:56px
           <div class="accordion-body pad">
             <div class="gpc-banner hidden" id="g-banner"></div>
             <div class="toggle-row">
-              <div><span class="toggle-label">Employee</span>
-                <div class="toggle-group" id="tg-gemp"><button type="button" class="tg-btn active" data-v="onroll" onclick="setGEmp('onroll')">On-roll</button><button type="button" class="tg-btn" data-v="contractor" onclick="setGEmp('contractor')">Contractor</button></div></div>
-              <div style="margin-left:20px"><span class="toggle-label">Pass No.</span>
+              <div><span class="toggle-label">Pass No.</span>
                 <div class="toggle-group" id="tg-gpno"><button type="button" class="tg-btn active" data-v="cp" onclick="setGPno('cp')">CP Gate Pass (print)</button><button type="button" class="tg-btn" data-v="co" onclick="setGPno('co')">Company Gate Pass</button></div></div>
             </div>
             <div class="sec-title">Employee Details</div>
             <div class="form-grid">
-              <div><label class="field-label">Name <span class="req">*</span></label><input type="text" id="g-name" list="g-names" placeholder="Type or pick the employee name" autocomplete="off" oninput="onGName()" onchange="onGName()"><datalist id="g-names"></datalist></div>
+              <div><label class="field-label">Employee Type <span class="req">*</span></label><select id="g-emp" onchange="setGEmp(this.value)"><option value="onroll">On-roll</option><option value="contractor">Off-roll</option></select></div>
+              <div><label class="field-label">Name <span class="req">*</span></label><input type="text" id="g-name" list="g-names" placeholder="Type or pick the employee name" autocomplete="off" oninput="onGName()" onchange="onGName()"><datalist id="g-names"></datalist><div id="g-name-hint" style="font-size:11px;color:var(--slate);margin-top:4px"></div></div>
               <div><label class="field-label">Employee ID</label><input type="text" id="g-empid" placeholder="Auto from PAYROLL"></div>
               <div><label class="field-label">Designation</label><input type="text" id="g-desig" placeholder="Auto from PAYROLL"></div>
               <div><label class="field-label">Department <span class="req">*</span></label><select id="g-dept" onchange="onGDeptChange();gRouteRefresh()"></select>
@@ -2438,7 +2437,17 @@ async function gpcSaveHod(dept){
    GATE PASS: new request -> HOD -> Manager -> print, sign, save
    ============================================================ */
 const GF = { emp:'onroll', pno:'cp', finalId:null, finalRow:null, replaceId:null, emps:[], routeT:null };
-function setGEmp(m){ GF.emp=m; document.querySelectorAll('#tg-gemp .tg-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===m)); gFillNames(); }
+function setGEmp(m){ GF.emp=m; const sel=$('g-emp'); if(sel) sel.value=m; gFillNames(); }
+async function gRefreshEmps(btn){
+  if(btn){ btn.disabled=true; btn.textContent='Refreshing…'; }
+  try{
+    const a=await sb.rpc('sec_gp_refresh_start'); if(a.error||!a.data||!a.data.ok) throw new Error('not allowed');
+    let r=null; for(let i=0;i<5;i++){ await new Promise(z=>setTimeout(z,2500)); const f=await sb.rpc('sec_gp_refresh_finish'); r=f.data; if(r&&r.ok) break; if(r&&r.error&&r.error!=='pending') break; }
+    if(r&&r.ok){ await gLoadEmps(); toast('Employee list refreshed from PAYROLL — '+r.active+' active.'); }
+    else toast('Could not refresh now. The list also refreshes automatically every night.');
+  }catch(e){ toast('Could not refresh: '+(e.message||e)); }
+  if(btn){ btn.disabled=false; btn.textContent='↻ Refresh now'; }
+}
 function setGPno(m){
   GF.pno=m; const co=m==='co'; document.querySelectorAll('#tg-gpno .tg-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===m));
   const d=$('g-gpno'); d.readOnly=!co; d.placeholder=co?'Type the Company Gate Pass No.':'Auto on Print'; d.style.background=co?'#fff':'var(--paper)'; if(!GF.finalId){ d.value=''; }
@@ -2450,7 +2459,7 @@ function gFormMode(mode){
   $('g-send').classList.toggle('hidden',fin); $('g-print').classList.toggle('hidden',!fin || GF.pno==='co'); $('g-print').disabled=!fin;
   $('g-save').classList.toggle('hidden',!fin); $('g-save').disabled=true;
   ['g-name','g-empid','g-desig','g-dept','g-dept-other','g-unit','g-date','g-timeout','g-perm','g-perm-other','g-reason'].forEach(i=>{ $(i).disabled=fin; });
-  document.querySelectorAll('#tg-gemp .tg-btn').forEach(b=>b.disabled=fin);
+  $('g-emp').disabled=fin;
   $('g-title').textContent = fin ? 'Approved Gate Pass — print, sign and save' : (GF.replaceId?'Edit and send again':'New Two Way Pass (employee will return)');
   if(!fin){ if(!GF.replaceId) $('g-banner').classList.add('hidden'); $('g-gpno').value=''; $('g-gpno').readOnly=GF.pno!=='co'; }
   if(fin) stepsFill('steps-g', GF.pno==='co'?'Enter Company Gate Pass No.':'Print Gate Pass');
@@ -2465,6 +2474,9 @@ function gFillNames(){
   const dl=$('g-names'); if(!dl) return;
   const names=new Set(GF.emps.filter(e=>e.emp_type===GF.emp).map(e=>e.name)); passes.forEach(p=>{ if(p.emp_name && (p.emp_type||'onroll')===GF.emp) names.add(p.emp_name); });
   dl.innerHTML=[...names].sort().map(n=>'<option value="'+escapeHtml(n)+'">').join('');
+  const h=$('g-name-hint'); if(h){ const have=GF.emps.some(e=>e.emp_type===GF.emp);
+    h.innerHTML = have ? 'Pick from the PAYROLL list (active only) to auto-fill. Not listed? Type the details. <a href="#" onclick="gRefreshEmps(this);return false" style="color:var(--teal,#0a7)">↻ Refresh now</a>'
+      : (GF.emp==='onroll' ? 'On-roll list is not loaded yet — type the details.' : 'No Off-roll list yet. <a href="#" onclick="gRefreshEmps(this);return false">↻ Refresh now</a>'); }
 }
 function onGName(){
   if(GF.finalId) return;
@@ -2525,7 +2537,7 @@ function gFillFrom(p){
   const np=istParts(p.time_out); $('g-date').value=np.date; $('g-timeout').value=np.time;
   const pm=String(p.permission_mins); const po=[...$('g-perm').options].find(o=>o.value===pm); if(po){ $('g-perm').value=pm; $('g-perm-other').value=''; } else { $('g-perm').value='other'; $('g-perm-other').value=pm; } onPermChange();
   $('g-reason').value=p.reason||''; $('g-approver').value=p.approver_name||COMPANY.manager;
-  GF.emp=p.emp_type||'onroll'; document.querySelectorAll('#tg-gemp .tg-btn').forEach(b=>b.classList.toggle('active',b.dataset.v===GF.emp));
+  GF.emp=p.emp_type||'onroll'; $('g-emp').value=GF.emp;
 }
 function gOpenFinal(id){
   const p=passes.find(x=>x.id===id); if(!p) return;
