@@ -1402,20 +1402,20 @@ function transitSheet(d, reprint){
   const qty = d.qty!=null && d.qty!=='' ? `${+d.qty} ${escapeHtml(d.unit||'')}` : '';
   const grid = isIn
     ? pf('From (Name)',pe(d.from_name))+pf('To (Name)',pe(d.to_name))+pf('Department',pe(d.department))+pf('Material Type',pe(d.material_type))+pf('Purpose',pe(d.purpose))+pf('Direction','IN — Inward')
-    : pf('Sent By (Name)',pe(d.from_name))+pf('To (Name)',pe(d.next_dept))+pf('To (Company / Place)',pe(d.to_name))+pf('Department',pe(d.department))+pf('Material Type',pe(d.material_type))+pf('Purpose',pe(d.purpose));
+    : pf('To (Name)',pe(d.next_dept))+pf('To (Company / Place)',pe(d.to_name))+pf('Sent By — Department',pe(d.department))+pf('Material Type',pe(d.material_type))+pf('Purpose',pe(d.purpose))+pf('Direction','OUT — Outward');
   const note = d.returnable
     ? `<div class="note"><b>Returnable material.</b> ${isIn?'To be returned to the sender':'To be returned to '+escapeHtml(COMPANY.name)}${d.purpose?' after '+escapeHtml(String(d.purpose).toLowerCase()):''}. Return will be recorded against this challan.</div>
        <div class="retbox"><div class="ttl">Return record (filled when material comes back)</div><div>Returned on<i></i></div><div>Name<i></i></div><div>To<i></i></div><div>Security sign<i></i></div></div>`
     : `<div class="note"><b>Non-returnable material.</b> No return is expected against this challan.</div>`;
   const sigs = isIn
     ? [{h:'Prepared By — Security',nm:currentName||'Security'},{h:'Received From (Name)',nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By (Dept)',nm:d.to_name}]
-    : [{h:'Prepared By — Security',nm:currentName||'Security'},{h:'Sent By (Name)',nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By',nm:d.to_name}];
+    : [{h:'Sent By — '+escapeHtml(d.department||'Department'),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By',nm:d.to_name}];
   const inner = `<div class="title"><h1>${isIn?'MATERIAL INWARD CHALLAN':'MATERIAL DELIVERY CHALLAN'}</h1><div class="tags">${tags}</div></div>
-    <div class="meta">${pf('Challan No.',pe(d.dc_no),'mono')}${pf('Date',fmtDate(dt))}${pf('Time',fmtTime(dt),'mono')}${pf('Prepared By',pe(currentName||'Security'))}</div>
+    <div class="meta">${pf('Challan No.',pe(d.dc_no),'mono')}${pf('Date',fmtDate(dt))}${pf('Time',fmtTime(dt),'mono')}${isIn?pf('Prepared By',pe(currentName||'Security')):pf('Sent By',pe((d.from_name||'')+(d.department?' — '+d.department:'')))}</div>
     <div class="grid">${grid}</div>
     <table class="items"><thead><tr><th style="width:8mm">S.No</th><th>Product Name</th><th>Material Type</th><th style="width:22mm">Qty / Unit</th><th>Remarks</th></tr></thead>
     <tbody><tr><td>1</td><td class="l">${pe(d.product_name)}</td><td>${pe(d.material_type)}</td><td>${qty||'&nbsp;'}</td><td>${escapeHtml(d.remarks||'')}</td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr></tbody></table>
-    ${note}${pSigs(sigs)}`;
+    ${note}${pSigs(sigs,isIn?0:3)}`;
   return buildSheet((isIn?'Inward Challan ':'Delivery Challan ')+(d.dc_no||''), COPIES_DC, inner, reprint);
 }
 
