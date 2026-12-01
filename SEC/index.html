@@ -1375,7 +1375,7 @@ function pFt(plain, reprint){
 }
 function pSigs(list, cols){
   return `<div class="sigs"${cols?` style="grid-template-columns:repeat(${cols},1fr)"`:''}>`+list.map(s=>
-    `<div class="sig"><div class="box${s.appr?' appr':''}"></div><b>${s.h}</b><div class="nm">${pe(s.nm)}</div>${s.appr?'<div class="editable">name pre-filled · editable before printing</div>':''}</div>`).join('')+'</div>';
+    `<div class="sig"><div class="box${s.appr?' appr':''}"></div><b>${s.h}</b>${s.seal?'':`<div class="nm">${pe(s.nm)}</div>`}${s.appr?'<div class="editable">name pre-filled · editable before printing</div>':''}</div>`).join('')+'</div>';
 }
 const COPIES_DC = [{tag:'ORIGINAL<br>Office Copy',plain:'ORIGINAL — Office Copy'},{tag:'DUPLICATE<br>Security Copy',plain:'DUPLICATE — Security Copy'}];
 const COPIES_GP = [{tag:'SECURITY COPY',plain:'SECURITY COPY'},{tag:'EMPLOYEE COPY',plain:'EMPLOYEE COPY'}];
@@ -1401,21 +1401,21 @@ function transitSheet(d, reprint){
   const tags=`<span class="tag ${isIn?'t-in':'t-out'}">${d.direction}</span><span class="tag ${d.returnable?'t-ret':'t-non'}">${d.returnable?'Returnable':'Non-Returnable'}</span>`;
   const qty = d.qty!=null && d.qty!=='' ? `${+d.qty} ${escapeHtml(d.unit||'')}` : '';
   const grid = isIn
-    ? pf('From (Name)',pe(d.from_name))+pf('To (Name)',pe(d.to_name))+pf('Department',pe(d.department))+pf('Material Type',pe(d.material_type))+pf('Purpose',pe(d.purpose))+pf('Direction','IN — Inward')
+    ? pf('To (Name)',pe(d.to_name))+pf('Department',pe(d.department))+pf('Type',d.returnable?'Returnable':'Non-Returnable')+pf('Material Type',pe(d.material_type))+pf('Purpose',pe(d.purpose))+pf('Direction','IN — Inward')
     : pf('To (Name)',pe(d.next_dept))+pf('To (Company / Place)',pe(d.to_name))+pf('Sent By — Department',pe(d.department))+pf('Material Type',pe(d.material_type))+pf('Purpose',pe(d.purpose))+pf('Direction','OUT — Outward');
   const note = d.returnable
     ? `<div class="note"><b>Returnable material.</b> ${isIn?'To be returned to the sender':'To be returned to '+escapeHtml(COMPANY.name)}${d.purpose?' after '+escapeHtml(String(d.purpose).toLowerCase()):''}. Return will be recorded against this challan.</div>
-       <div class="retbox"><div class="ttl">Return record (filled when material comes back)</div><div>Returned on<i></i></div><div>Name<i></i></div><div>To<i></i></div><div>Security sign<i></i></div></div>`
+       <div class="retbox"><div class="ttl">Return record (filled when material comes back)</div><div>Returned on<i></i></div><div>Name<i></i></div><div>To<i></i></div><div>Security seal<i></i></div></div>`
     : `<div class="note"><b>Non-returnable material.</b> No return is expected against this challan.</div>`;
   const sigs = isIn
-    ? [{h:'Prepared By — Security',nm:currentName||'Security'},{h:'Received From (Name)',nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By (Dept)',nm:d.to_name}]
-    : [{h:'Sent By — '+escapeHtml(d.department||'Department'),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By',nm:d.to_name}];
+    ? [{h:'Sent By'+(d.department?' — '+escapeHtml(d.department):''),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By (Dept)',nm:d.to_name},{h:'Security Seal',seal:1}]
+    : [{h:'Sent By — '+escapeHtml(d.department||'Department'),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By',nm:d.to_name},{h:'Security Seal',seal:1}];
   const inner = `<div class="title"><h1>${isIn?'MATERIAL INWARD CHALLAN':'MATERIAL DELIVERY CHALLAN'}</h1><div class="tags">${tags}</div></div>
-    <div class="meta">${pf('Challan No.',pe(d.dc_no),'mono')}${pf('Date',fmtDate(dt))}${pf('Time',fmtTime(dt),'mono')}${isIn?pf('Prepared By',pe(currentName||'Security')):pf('Sent By',pe((d.from_name||'')+(d.department?' — '+d.department:'')))}</div>
+    <div class="meta">${pf('Challan No.',pe(d.dc_no),'mono')}${pf('Date',fmtDate(dt))}${pf('Time',fmtTime(dt),'mono')}${pf('Sent By',pe((d.from_name||'')+(d.department?' — '+d.department:'')))}</div>
     <div class="grid">${grid}</div>
     <table class="items"><thead><tr><th style="width:8mm">S.No</th><th>Product Name</th><th>Material Type</th><th style="width:22mm">Qty / Unit</th><th>Remarks</th></tr></thead>
     <tbody><tr><td>1</td><td class="l">${pe(d.product_name)}</td><td>${pe(d.material_type)}</td><td>${qty||'&nbsp;'}</td><td>${escapeHtml(d.remarks||'')}</td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr></tbody></table>
-    ${note}${pSigs(sigs,isIn?0:3)}`;
+    ${note}${pSigs(sigs)}`;
   return buildSheet((isIn?'Inward Challan ':'Delivery Challan ')+(d.dc_no||''), COPIES_DC, inner, reprint);
 }
 
@@ -1440,9 +1440,9 @@ function passSheet(p, reprint){
   const inner = `<div class="title"><h1>GATE PASS — EMPLOYEE OUT-PASS</h1><div class="tags"><span class="tag t-ret">Temporary Out</span></div></div>
     <div class="meta gp4">${pf('Gate Pass No.',pe(p.gp_no),'mono')}${pf('Date',fmtDate(p.time_out))}${pf('Time Out',fmtTime(p.time_out),'mono')}${pf('Permission',fmtDur(p.permission_mins))}</div>
     <div class="grid gp4">${pf('Employee Name',pe(p.emp_name),'','grid-column:span 2')}${pf('Department',pe(p.department))}${pf('Must Return By',fmtTime(dl),'mono')}${pf('Reason',pe(p.reason),'','grid-column:1/-1')}</div>
-    <div class="retbox" style="border-color:#1F7A4D;grid-template-columns:1fr 1fr 1.4fr"><div class="ttl" style="color:#1F7A4D">Return record (filled by Security on return)</div><div>Time In<i></i></div><div>Status<i></i></div><div>Security sign<i></i></div></div>
+    <div class="retbox" style="border-color:#1F7A4D;grid-template-columns:1fr 1fr 1.4fr"><div class="ttl" style="color:#1F7A4D">Return record (filled by Security on return)</div><div>Time In<i></i></div><div>Status<i></i></div><div>Security seal<i></i></div></div>
     <div class="note"><b>Employee must return by the time shown.</b> Time beyond the permission is recorded as “Time Exceeded”.</div>
-    ${pSigs([{h:'Employee',nm:p.emp_name},{h:'Reporting Head / HOD',nm:p.override_by?('Approved by '+p.override_by+' on behalf of HOD — '+(p.override_reason||'')):(p.hod_name||'(Name)')},{h:'Approved By — Factory Manager',nm:p.mgr_name||p.approver_name,appr:1},{h:'Security',nm:currentName||'Security'}])}`;
+    ${pSigs([{h:'Employee',nm:p.emp_name},{h:'Reporting Head / HOD',nm:p.override_by?('Approved by '+p.override_by+' on behalf of HOD — '+(p.override_reason||'')):(p.hod_name||'(Name)')},{h:'Approved By — Factory Manager',nm:p.mgr_name||p.approver_name,appr:1},{h:'Sent By — '+escapeHtml(p.department||'Department'),nm:p.created_by||currentName||'Security'},{h:'Security Seal',seal:1}],5)}`;
   return buildSheet('Gate Pass '+(p.gp_no||''), COPIES_GP, inner, reprint);
 }
 
@@ -1453,7 +1453,7 @@ function oneWaySheet(p, reprint){
     <div class="meta gp4">${pf('Pass No.',pe(p.gp_no),'mono')}${pf('Date',fmtDate(p.time_out))}${pf('Time Out',fmtTime(p.time_out),'mono')}${pf('Permission',fmtDur(p.permission_mins))}</div>
     <div class="grid gp4">${pf('Employee Name',pe(p.emp_name),'','grid-column:span 2')}${pf('Department',pe(p.department))}${pf('Type','One Way — leaves, does not return')}${pf('Reason',pe(reason),'','grid-column:1/-1')}</div>
     <div class="note" style="margin-top:3mm"><b>One way pass.</b> The employee leaves at the time shown and is not expected to return to work today. No Time In is recorded for this pass.</div>
-    ${pSigs([{h:'Employee',nm:p.emp_name},{h:'Reporting Head / HOD',nm:'(Name)'},{h:'Approved By — Factory Manager',nm:p.approver_name,appr:1},{h:'Security',nm:currentName||'Security'}])}`;
+    ${pSigs([{h:'Employee',nm:p.emp_name},{h:'Reporting Head / HOD',nm:'(Name)'},{h:'Approved By — Factory Manager',nm:p.approver_name,appr:1},{h:'Sent By — '+escapeHtml(p.department||'Department'),nm:p.created_by||currentName||'Security'},{h:'Security Seal',seal:1}],5)}`;
   return buildSheet('One Way Pass '+(p.gp_no||''), COPIES_GP, inner, reprint);
 }
 
