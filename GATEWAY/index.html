@@ -848,7 +848,7 @@ function wsSharedWrite(j){ try{ if(j&&j.access_token&&j.refresh_token) localStor
 function gwDeepLink(){
   try{
     var q=new URLSearchParams(location.search), o=q.get('open'), pg=q.get('page')||'';
-    if(o!=='security_tracking') return false;
+    if(o!=='security_tracking'&&o!=='pf_esi') return false;
     if(!(me&&me.nx&&me.nx.token)) return false;
     if(!(me.nx.tiles||[]).some(function(t){return t.id===o;})) return false;
     history.replaceState(null,'',location.pathname);
