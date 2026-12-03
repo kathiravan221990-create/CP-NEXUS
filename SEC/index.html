@@ -1475,14 +1475,14 @@ function transitSheet(d, reprint){
        <div class="retbox"><div class="ttl">Return record (filled when material comes back)</div><div>Returned on<i></i></div><div>Name<i></i></div><div>To<i></i></div><div>Security seal<i></i></div></div>`
     : `<div class="note"><b>Non-returnable material.</b> No return is expected against this challan.</div>`;
   const sigs = isIn
-    ? [{h:'Sent By'+(d.department?' — '+escapeHtml(d.department):''),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By (Dept)',nm:d.to_name},{h:'Security Seal',seal:1}]
-    : [{h:'Sent By — '+escapeHtml(d.department||'Department'),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Received By',nm:d.to_name},{h:'Security Seal',seal:1}];
+    ? [{h:'Sent By'+(d.department?' — '+escapeHtml(d.department):''),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Security Seal',seal:1}]
+    : [{h:'Sent By — '+escapeHtml(d.department||'Department'),nm:d.from_name},{h:'Approved By — Factory Manager',nm:d.approver_name,appr:1},{h:'Security Seal',seal:1}];
   const inner = `<div class="title"><h1>${isIn?'MATERIAL INWARD CHALLAN':'MATERIAL DELIVERY CHALLAN'}</h1><div class="tags">${tags}</div></div>
     <div class="meta">${pf('Challan No.',pe(d.dc_no),'mono')}${pf('Date',fmtDate(dt))}${pf('Time',fmtTime(dt),'mono')}${pf('Sent By',pe((d.from_name||'')+(d.department?' — '+d.department:'')))}</div>
     <div class="grid">${grid}</div>
     <table class="items"><thead><tr><th style="width:8mm">S.No</th><th>Product Name</th><th>Material Type</th><th style="width:22mm">Qty / Unit</th><th>Remarks</th></tr></thead>
     <tbody><tr><td>1</td><td class="l">${pe(d.product_name)}</td><td>${pe(d.material_type)}</td><td>${qty||'&nbsp;'}</td><td>${escapeHtml(d.remarks||'')}</td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr></tbody></table>
-    ${note}${pSigs(sigs)}`;
+    ${note}${pSigs(sigs,3)}`;
   return buildSheet((isIn?'Inward Challan ':'Delivery Challan ')+(d.dc_no||''), COPIES_DC, inner, reprint, getDcLayout());
 }
 
@@ -1490,14 +1490,14 @@ function transitSheet(d, reprint){
 function returnSheet(t, r, reprint){
   const qtySent = t.qty!=null ? +t.qty : null, qtyRet = r.qty_returned!=null ? +r.qty_returned : null;
   const q = qtyRet==null ? '' : `${qtySent==null?'—':qtySent} / ${qtyRet} ${escapeHtml(t.unit||'')}`;
-  const sigs=[{h:'Returned By',nm:r.name},{h:'Received By — Security',nm:currentName||'Security'},{h:'Approved By — Factory Manager',nm:r.approver_name,appr:1},{h:'Received By — Dept',nm:t.direction==='IN'?t.from_name:t.next_dept||t.from_name}];
+  const sigs=[{h:'Returned By',nm:r.name},{h:'Received By — Security',nm:currentName||'Security'},{h:'Approved By — Factory Manager',nm:r.approver_name,appr:1}];
   const inner = `<div class="title"><h1>MATERIAL RETURN CHALLAN</h1><div class="tags"><span class="tag t-in">Return</span><span class="tag t-ret">Returnable</span></div></div>
     <div class="meta">${pf('Return Challan No.',pe(r.dc_no),'mono')}${pf('Against Challan No.',pe(t.dc_no),'mono')}${pf('Return Date',fmtDate(r.ret_at),'','background:#F2FAF5')}${pf('Return Time',fmtTime(r.ret_at),'mono','background:#F2FAF5')}</div>
     <div class="grid">${pf('Returned By (Name)',pe(r.name))+pf('Returned To (Name)',pe(r.to_name))+pf('Original Movement',pe(t.direction+' · '+fmtDate(t.event_at)+' '+fmtTime(t.event_at)))+pf('Department',pe(t.department))+pf('Material Type',pe(t.material_type))+pf('Purpose (original)',pe(t.purpose))}</div>
     <table class="items"><thead><tr><th style="width:8mm">S.No</th><th>Product Name</th><th>Material Type</th><th style="width:26mm">Qty Sent / Returned</th><th>Condition / Remarks</th></tr></thead>
     <tbody><tr><td>1</td><td class="l">${pe(t.product_name)}</td><td>${pe(t.material_type)}</td><td>${q||'&nbsp;'}</td><td>${escapeHtml(r.remarks||'')}</td></tr><tr><td>&nbsp;</td><td></td><td></td><td></td><td></td></tr></tbody></table>
     <div class="note"><b>Material received back against the challan above.</b> The original entry will show “Returned” once this note is signed and uploaded.</div>
-    ${pSigs(sigs)}`;
+    ${pSigs(sigs,3)}`;
   return buildSheet('Return Challan '+(r.dc_no||''), COPIES_DC, inner, reprint, getDcLayout());
 }
 
