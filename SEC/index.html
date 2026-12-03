@@ -483,7 +483,7 @@ html.in-nexus .top,html.in-nexus header,html.in-nexus .topbar{padding-right:56px
           <div class="steps-bar" id="steps-t"></div>
           <div class="form-actions">
             <button class="btn btn-ghost" onclick="resetTransitForm()">Clear</button>
-            <select class="dc-layout" onchange="setDcLayout(this.value)" title="Print layout" style="padding:7px 8px;border:1px solid var(--line,#ccd);border-radius:8px;font-size:12px;background:#fff"><option value="single">Single page (Original + Duplicate)</option><option value="double">Double page (1 copy per page)</option></select> <button class="btn btn-brass" id="t-print" onclick="printTransitDC()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg> Print DC</button>
+            <div class="toggle-group dc-layout" title="Print layout"><button type="button" class="tg-btn" data-v="single" onclick="setDcLayout('single')">Single page</button><button type="button" class="tg-btn" data-v="double" onclick="setDcLayout('double')">Double page</button></div> <button class="btn btn-brass" id="t-print" onclick="printTransitDC()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg> Print DC</button>
             <button class="btn" id="t-save" onclick="saveTransit()" disabled>Save Entry</button>
           </div>
         </div>
@@ -766,7 +766,7 @@ html.in-nexus .top,html.in-nexus header,html.in-nexus .topbar{padding-right:56px
     </div>
     <div class="form-row" style="margin-top:14px"><label class="field-label">Signed Document <span class="req">*</span></label><div id="pk-r"></div></div>
     <div class="steps-bar" id="steps-r"></div>
-    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('return-modal')">Cancel</button><select class="dc-layout" onchange="setDcLayout(this.value)" title="Print layout" style="padding:7px 8px;border:1px solid var(--line,#ccd);border-radius:8px;font-size:12px;background:#fff"><option value="single">Single page (Original + Duplicate)</option><option value="double">Double page (1 copy per page)</option></select> <button class="btn btn-brass" onclick="printReturnDC()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg> Print Return DC</button><button class="btn" id="r-save" onclick="saveReturn()" disabled>Save Return</button></div>
+    <div class="modal-actions"><button class="btn btn-ghost" onclick="closeModal('return-modal')">Cancel</button><div class="toggle-group dc-layout" title="Print layout"><button type="button" class="tg-btn" data-v="single" onclick="setDcLayout('single')">Single page</button><button type="button" class="tg-btn" data-v="double" onclick="setDcLayout('double')">Double page</button></div> <button class="btn btn-brass" onclick="printReturnDC()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7"/></svg> Print Return DC</button><button class="btn" id="r-save" onclick="saveReturn()" disabled>Save Return</button></div>
   </div>
 </div>
 
@@ -1381,9 +1381,10 @@ const COPIES_DC = [{tag:'ORIGINAL<br>Office Copy',plain:'ORIGINAL — Office Cop
 const COPIES_GP = [{tag:'SECURITY COPY',plain:'SECURITY COPY'},{tag:'EMPLOYEE COPY',plain:'EMPLOYEE COPY'}];
 let _dcLayout=null;
 function getDcLayout(){ if(_dcLayout) return _dcLayout; try{ _dcLayout=localStorage.getItem('sec_dc_layout')==='double'?'double':'single'; }catch(e){ _dcLayout='single'; } return _dcLayout; }
-function setDcLayout(v){ _dcLayout=(v==='double'?'double':'single'); try{ localStorage.setItem('sec_dc_layout',_dcLayout); }catch(e){} document.querySelectorAll('select.dc-layout').forEach(x=>x.value=_dcLayout); }
-const _dcObs = new MutationObserver(()=>{ const v=getDcLayout(); document.querySelectorAll('select.dc-layout').forEach(x=>{ if(x.value!==v) x.value=v; }); });
-document.addEventListener('DOMContentLoaded',()=>{ setDcLayout(getDcLayout()); _dcObs.observe(document.body,{childList:true,subtree:true}); });
+function setDcLayout(v){ _dcLayout=(v==='double'?'double':'single'); try{ localStorage.setItem('sec_dc_layout',_dcLayout); }catch(e){} dcLayoutPaint(); }
+function dcLayoutPaint(){ const v=getDcLayout(); document.querySelectorAll('.dc-layout .tg-btn').forEach(b=>{ const on=b.dataset.v===v; if(b.classList.contains('active')!==on) b.classList.toggle('active',on); }); }
+const _dcObs = new MutationObserver(()=>dcLayoutPaint());
+document.addEventListener('DOMContentLoaded',()=>{ dcLayoutPaint(); _dcObs.observe(document.body,{childList:true,subtree:true}); });
 function buildSheet(title, copies, inner, reprint, layout){
   const dbl = (layout||'single')==='double';
   const one = c=>`<div class="copy">${pHdr(c.tag)}${inner}${pFt(c.plain,reprint)}</div>`;
@@ -1648,7 +1649,7 @@ function transitDetail(t){
     ${kv('Entered By',escapeHtml(t.created_by))}
     ${r?kv('Return DC No.',escapeHtml(r.dc_no))+kv('Qty Returned',r.qty_returned!=null?(+r.qty_returned)+' '+escapeHtml(t.unit||''):'')+kv('Return Remarks',escapeHtml(r.remarks))+kv('Returned On',fmtDate(r.ret_at)+' '+fmtTime(r.ret_at))+kv('Returned By',escapeHtml(r.name))+kv('Returned To',escapeHtml(r.to_name)):''}
   </div>${r&&r.doc_path?`<div style="margin-top:10px"><span class="muted">Return document</span><br>${docIconsHtml(r.doc_path,r.doc_archived_at,r.doc_backup_ref)}</div>`:''}
-  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${(t.dc_no||(r&&r.dc_no))?`<select class="dc-layout" onchange="setDcLayout(this.value)" title="Print layout" style="padding:7px 8px;border:1px solid var(--line,#ccd);border-radius:8px;font-size:12px;background:#fff"><option value="single">Single page (Original + Duplicate)</option><option value="double">Double page (1 copy per page)</option></select>`:''}${t.dc_no?`<button class="btn btn-sm btn-ghost" onclick="reprintTransit('${t.id}')">${ICON_PRINT} Reprint DC</button>`:''}${r&&r.dc_no?`<button class="btn btn-sm btn-ghost" onclick="reprintReturn('${t.id}')">${ICON_PRINT} Reprint Return DC</button>`:''}</div>`;
+  <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${(t.dc_no||(r&&r.dc_no))?`<div class="toggle-group dc-layout" title="Print layout"><button type="button" class="tg-btn" data-v="single" onclick="setDcLayout('single')">Single page</button><button type="button" class="tg-btn" data-v="double" onclick="setDcLayout('double')">Double page</button></div>`:''}${t.dc_no?`<button class="btn btn-sm btn-ghost" onclick="reprintTransit('${t.id}')">${ICON_PRINT} Reprint DC</button>`:''}${r&&r.dc_no?`<button class="btn btn-sm btn-ghost" onclick="reprintReturn('${t.id}')">${ICON_PRINT} Reprint Return DC</button>`:''}</div>`;
 }
 function transitRow(t, mode){ const html=transitRowInner(t,mode), open=tOpen.has(t.id);
   const cols = mode==='open'?9:(mode==='all'?(isAdmin()?10:9):8);
