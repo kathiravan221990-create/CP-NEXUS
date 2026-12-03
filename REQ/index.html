@@ -3121,7 +3121,9 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#pv').style.disp
 /* ---------- raise / edit ---------- */
 function formModal(id){
  const r=id?rowById(id):{unit:UNITS[0],invoice_type:'Invoiceable'};
- lines=id?itemsOf(r).map(x=>({material:x.material||'',vendor:x.vendor||'',qty:x.qty==null?'':String(x.qty),unit:x.unit||'',amount:x.amount==null?'':x.amount})):[{material:'',vendor:'',qty:'',unit:'Nos',amount:''}];pend=[];delDocs=[];exDocs=id?docsOf(id):[];
+ const sv=id?null:reqLoadDraft();
+ if(sv){if(UNITS.includes(sv.unit))r.unit=sv.unit;r.invoice_type=sv.inv||r.invoice_type;r.remarks=sv.rem||'';r.level=Number(sv.lvl)===2?2:1}
+ lines=id?itemsOf(r).map(x=>({material:x.material||'',vendor:x.vendor||'',qty:x.qty==null?'':String(x.qty),unit:x.unit||'',amount:x.amount==null?'':x.amount})):(sv&&Array.isArray(sv.lines)&&sv.lines.length?sv.lines:[{material:'',vendor:'',qty:'',unit:'Nos',amount:''}]);pend=[];delDocs=[];exDocs=id?docsOf(id):[];_reqEditId=id||'';if(sv)setTimeout(()=>toast('Your unsaved draft has been restored.'),300);
  openModal(`<h3>${id?'Edit Requisition '+esc(r.req_no):'Raise Requisition'}</h3>
  <label>Approval Level *</label><select id="f_lvl" ${id&&r.status!=='Pending'&&r.status!=='Rejected'?'disabled':''} onchange="lvlChg()"><option value="1" ${lvl(r)===1?'selected':''}>Level 1 - Manager approval</option><option value="2" ${lvl(r)===2?'selected':''}>Level 2 - Manager + CEO approval</option></select>
  <label>Unit</label><select id="f_unit">${UNITS.map(u=>`<option ${u===r.unit?'selected':''}>${u}</option>`).join('')}</select>
@@ -3136,9 +3138,25 @@ function formModal(id){
  <div id="dlist"></div>
  <input type="file" id="f_file" multiple style="display:none" onchange="addFiles(this.files);this.value=''">
  <button type="button" class="btn sm" style="margin-top:6px" onclick="$('#f_file').click()">+ Attach documents</button>
- <div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn ${id?'':'ok'}" id="sendbtn" onclick="saveForm('${id||''}')">${id?'Save Changes':(lvl(r)===2?'Send to Manager & CEO':'Send to Manager')}</button></div>`);
+ <div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button>${id?'':'<button class="btn" onclick="reqClearForm()">Clear</button>'}<button class="btn ${id?'':'ok'}" id="sendbtn" onclick="saveForm('${id||''}')">${id?'Save Changes':(lvl(r)===2?'Send to Manager & CEO':'Send to Manager')}</button></div>`);
  renderLines();renderDocsForm();
 }
+/* ---- draft for a new requisition: kept per user, comes back after closing the form / leaving / logging in again ---- */
+let _reqEditId='',_reqMem={},_reqT=0;
+function reqDKey(){return 'req_draft_'+(me||'')+'_'+(myName||'')}
+function reqLoadDraft(){const k=reqDKey();let r=_reqMem[k];if(!r){try{r=localStorage.getItem(k)}catch(e){}}if(!r)return null;try{return JSON.parse(r)}catch(e){return null}}
+function reqClearDraft(){clearTimeout(_reqT);_reqT=0;const k=reqDKey();delete _reqMem[k];try{localStorage.removeItem(k)}catch(e){}}
+function reqSaveDraft(){
+ _reqT=0;const m=$('#modal');if(!m||m.style.display==='none'||_reqEditId||!$('#f_unit')||!$('#ilines'))return;
+ const has=lines.some(l=>String(l.material).trim()||String(l.vendor).trim()||String(l.qty).trim()||String(l.amount).trim())||($('#f_rem')&&$('#f_rem').value.trim());
+ if(!has){reqClearDraft();return}
+ const o={lvl:$('#f_lvl').value,unit:$('#f_unit').value,inv:$('#f_inv').value,rem:$('#f_rem').value,lines:lines.map(l=>({material:l.material,vendor:l.vendor,qty:l.qty,unit:l.unit,amount:l.amount}))};
+ const k=reqDKey();_reqMem[k]=JSON.stringify(o);try{localStorage.setItem(k,_reqMem[k])}catch(e){}
+}
+function reqClearForm(){reqClearDraft();lines=[{material:'',vendor:'',qty:'',unit:'Nos',amount:''}];renderLines();$('#f_rem').value='';$('#f_lvl').value='1';$('#f_unit').selectedIndex=0;$('#f_inv').selectedIndex=0;lvlChg()}
+['input','change','click'].forEach(ev=>document.addEventListener(ev,e=>{if(!_reqEditId&&e.target&&e.target.closest&&e.target.closest('#modal')&&$('#f_unit')){clearTimeout(_reqT);_reqT=setTimeout(reqSaveDraft,400)}}));
+window.addEventListener('pagehide',()=>{if(_reqT){clearTimeout(_reqT);reqSaveDraft()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&_reqT){clearTimeout(_reqT);reqSaveDraft()}});
 function lvlChg(){const b=$('#sendbtn');if(b&&b.textContent.startsWith('Send'))b.textContent=$('#f_lvl').value==='2'?'Send to Manager & CEO':'Send to Manager'}
 let lines=[];
 function renderLines(){const c=$('#ilines');if(!c)return;
@@ -3174,7 +3192,7 @@ async function saveForm(id){
    await db.update(id,data);toast(r.status==='Pending'&&(mgrDone(r)||ceoDone(r))?'Updated - earlier approvals cleared, needs approval again':'Updated');
   }else{
    Object.assign(data,{dept:me,raised_by:myName||me,raised_at:new Date().toISOString(),status:'Pending'});
-   const n=await db.insert(data);rid=n&&n.id;newSent=n;toast((data.level===2?'Sent to Manager & CEO: ':'Sent to Manager: ')+(n&&n.req_no||''));
+   const n=await db.insert(data);rid=n&&n.id;newSent=n;reqClearDraft();toast((data.level===2?'Sent to Manager & CEO: ':'Sent to Manager: ')+(n&&n.req_no||''));
   }
   try{for(const m of uniq(items.map(i=>i.material)))await remember('list_mat',m);for(const v of uniq(items.map(i=>i.vendor)))await remember('list_ven',v)}catch(e){}
   try{for(const d of delDocs)await db.docDel(d);for(const d of pend)await db.docAdd(rid,d)}catch(e){toast('Saved, but a document failed: '+e.message.slice(0,70))}

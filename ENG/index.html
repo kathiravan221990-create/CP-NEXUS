@@ -880,7 +880,7 @@ function startApp(u,view){
   const cm=$('cloudmsg');if(cm)cm.remove();
   $('landing').hidden=true;$('login').hidden=true;$('app').hidden=false;render();
 }
-function logout(){sessionStorage.removeItem('ewc_user');S.user=null;closeModal();$('app').hidden=true;if(IN_NEXUS){try{window.parent.postMessage({type:'nexus-home'},'*')}catch(e){}NEXUS_TOKEN='';return}showNexusMsg('Please open the Engineering Work Card from CP NEXUS.')}
+function logout(){if(_ewcT){clearTimeout(_ewcT);ewcSaveDraft()}sessionStorage.removeItem('ewc_user');S.user=null;closeModal();$('app').hidden=true;if(IN_NEXUS){try{window.parent.postMessage({type:'nexus-home'},'*')}catch(e){}NEXUS_TOKEN='';return}showNexusMsg('Please open the Engineering Work Card from CP NEXUS.')}
 
 /* ============================================================
    SHELL
@@ -932,10 +932,34 @@ function setPage(p){S.justRaised=null;S.page=p;if(p!=='raise'&&S.page!=='raise')
 /* ============================================================
    RAISE TICKET
    ============================================================ */
-function newDraft(){return {lvl:'1',wtype:'',source:'',quoted:'',mode:S.mode,company:S.user.company||(S.view!=='ALL'?S.view:'CPK'),dept:'',nature:'',job:'',comp:'',opNo:'',opName:'',machine:'',spares:[],noSpare:false,process:'',problem:'',photo:null,editId:null}}
+function newDraft0(){return {lvl:'1',wtype:'',source:'',quoted:'',mode:S.mode,company:S.user.company||(S.view!=='ALL'?S.view:'CPK'),dept:'',nature:'',job:'',comp:'',opNo:'',opName:'',machine:'',spares:[],noSpare:false,process:'',problem:'',photo:null,editId:null}}
+/* ---- draft kept per user: a half-filled new ticket comes back after leaving the page / logging in again ---- */
+let _ewcMem={},_ewcT=0;
+function ewcDKey(){return 'ewc_draft_'+(S.user?(S.user.name||'')+'_'+(S.user.role||''):'')}
+function ewcHas(d){return !!(d.nature||d.job||d.comp||d.opNo||d.machine||(d.spares&&d.spares.length)||d.process||d.source||d.wtype||String(d.quoted||'').trim()||(d.problem||'').trim()||(d.opName||'').trim())}
+function ewcSaveDraft(){
+  _ewcT=0;const d=S.draft;if(!S.user||!d||d.editId||S.page!=='raise')return;
+  const k=ewcDKey();
+  if(!ewcHas(d)){delete _ewcMem[k];try{localStorage.removeItem(k)}catch(e){}return}
+  _ewcMem[k]=JSON.stringify(d);
+  try{localStorage.setItem(k,_ewcMem[k])}catch(e){try{const c=Object.assign({},d,{photo:null});localStorage.setItem(k,JSON.stringify(c))}catch(e2){}}
+}
+function ewcClearDraft(){clearTimeout(_ewcT);_ewcT=0;if(!S.user)return;const k=ewcDKey();delete _ewcMem[k];try{localStorage.removeItem(k)}catch(e){}}
+function ewcLoadDraft(){const k=ewcDKey();let r=_ewcMem[k];if(!r){try{r=localStorage.getItem(k)}catch(e){}}if(!r)return null;try{return JSON.parse(r)}catch(e){return null}}
+function newDraft(){
+  const d=newDraft0();
+  try{const sv=ewcLoadDraft();
+    if(sv&&!sv.editId&&sv.company===d.company&&sv.mode===d.mode){Object.keys(d).forEach(k=>{if(k in sv&&k!=='editId')d[k]=sv[k]});d.spares=Array.isArray(d.spares)?d.spares:[];d._restored=true}
+  }catch(e){}
+  return d;
+}
+['input','change','click'].forEach(ev=>document.addEventListener(ev,()=>{if(S.page==='raise'&&S.draft&&!S.draft.editId){clearTimeout(_ewcT);_ewcT=setTimeout(ewcSaveDraft,400)}}));
+window.addEventListener('pagehide',()=>{if(_ewcT){clearTimeout(_ewcT);ewcSaveDraft()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&_ewcT){clearTimeout(_ewcT);ewcSaveDraft()}});
 function dd(id,label){return `<div class="step" id="st-${id}" hidden><label class="lb">${label} <i>*</i></label><select id="f-${id}"></select><div class="other-row" id="o-${id}"><input type="text" id="oi-${id}" placeholder="Type new value…"><button class="btn sm" data-act="addother" data-dd="${id}">Add</button></div></div>`}
 function pageRaise(p){
   if(!S.draft)S.draft=newDraft();
+  if(S.draft._restored){S.draft._restored=false;setTimeout(()=>toast('Your unsaved draft has been restored.'),400)}
   const ed=S.draft.editId;
   p.innerHTML=`<div class="panel">
     <div class="ph"><h2>${ed?'Edit Ticket '+esc(dno(find(ed).no))+(S.draft.admin?' <span class="muted" style="font-size:11px">(manager edit — status unchanged)</span>':''):'New Ticket'}</h2><span class="muted mono" style="font-size:11px">${ed?'':'Stamped on submit: '}<span id="f-now">${ed?'':fmtDT(Date.now())}</span></span></div>
@@ -1071,7 +1095,7 @@ async function submitRaise(){
     if(CLOUD&&!d.editId){const b=$('f-submit');if(b)b.disabled=true;await fetchNextNo(d.company)}
     if(d.editId&&d.admin){API.adminEdit(d.editId,d,S.user);toast('Ticket details updated.');S.draft=null;S.page=d.back||'all';render();return}
     if(d.editId){API.update(d.editId,d,S.user);toast('Ticket updated'+(true?' and sent for approval.':'.'))}
-    else{const t=API.create(d,S.user);S.justRaised=dno(t.no);toast('Ticket '+dno(t.no)+' raised — waiting for '+(t.lvl===2?'Manager + CEO approval.':'manager approval.'))}
+    else{const t=API.create(d,S.user);ewcClearDraft();S.justRaised=dno(t.no);toast('Ticket '+dno(t.no)+' raised — waiting for '+(t.lvl===2?'Manager + CEO approval.':'manager approval.'))}
     S.draft=null;S.page='mine';render();
   }catch(err){toast(err.message);const b=$('f-submit');if(b)b.disabled=false}
 }
@@ -1479,7 +1503,7 @@ document.addEventListener('click',e=>{
     case 'delphoto':d.photo=null;populate();flow();break;
     case 'viewdraft':viewImg((b.dataset.c?S.closeDraft:S.draft)[b.dataset.f]);break;
     case 'submitraise':submitRaise();break;
-    case 'cancelraise':{const bk=d&&d.admin?(d.back||'all'):'mine';S.draft=null;if(d&&d.editId)S.page=bk;render();break}
+    case 'cancelraise':{ewcClearDraft();const bk=d&&d.admin?(d.back||'all'):'mine';S.draft=null;if(d&&d.editId)S.page=bk;render();break}
     case 'edit':{const t=find(id);S.mode=t.mode==='lite'?'lite':'ultra';S.draft={wtype:t.workType||'',source:t.source||'',quoted:t.quoted==null?'':String(t.quoted),mode:S.mode,company:t.company,dept:t.dept,nature:t.nature,job:t.job,comp:t.comp,opNo:t.opNo,opName:t.opName,machine:t.machine,spares:[...t.spares],noSpare:t.noSpare,process:t.process||'',problem:t.problem,photo:t.photo,editId:t.id,lvl:String(t.lvl||1),admin:isAppr(),back:S.page};S.page='raise';render();break}
     case 'del':if(confirm('Delete this ticket? This cannot be undone.'))run(()=>API.remove(id,S.user));break;
     case 'approve':run(()=>{const t=API.approve(id,S.user);toast(t.status==='approved'?'Approved — now in the Engineering lobby.':'Your approval is recorded — waiting for the '+(S.user.role==='ceo'?'Manager':'CEO')+'.')});break;
