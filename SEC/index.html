@@ -1187,7 +1187,7 @@ async function saveNewPassword(){
   await sb.auth.signOut(); closeModal('newpw-modal'); toast('Password updated. Please sign in.');
   history.replaceState(null,'',location.pathname);
 }
-async function logout(){ if(IN_NEXUS){ NEXUS_TOKEN=''; sb=makeClient(''); currentUser=null; currentRole=null; $('app').style.display='none'; try{ window.parent.postMessage({type:'nexus-home'},'*'); }catch(e){} return; } location.reload(); }
+async function logout(){ try{ flushDrafts(); }catch(e){} if(IN_NEXUS){ NEXUS_TOKEN=''; sb=makeClient(''); currentUser=null; currentRole=null; $('app').style.display='none'; try{ window.parent.postMessage({type:'nexus-home'},'*'); }catch(e){} return; } location.reload(); }
 
 /* ============================================================
    NAVIGATION
@@ -1379,8 +1379,9 @@ function pSigs(list, cols){
 }
 const COPIES_DC = [{tag:'ORIGINAL<br>Office Copy',plain:'ORIGINAL — Office Copy'},{tag:'DUPLICATE<br>Security Copy',plain:'DUPLICATE — Security Copy'}];
 const COPIES_GP = [{tag:'SECURITY COPY',plain:'SECURITY COPY'},{tag:'EMPLOYEE COPY',plain:'EMPLOYEE COPY'}];
-function getDcLayout(){ try{ return localStorage.getItem('sec_dc_layout')==='double'?'double':'single'; }catch(e){ return 'single'; } }
-function setDcLayout(v){ try{ localStorage.setItem('sec_dc_layout',v); }catch(e){} document.querySelectorAll('select.dc-layout').forEach(x=>x.value=v); }
+let _dcLayout=null;
+function getDcLayout(){ if(_dcLayout) return _dcLayout; try{ _dcLayout=localStorage.getItem('sec_dc_layout')==='double'?'double':'single'; }catch(e){ _dcLayout='single'; } return _dcLayout; }
+function setDcLayout(v){ _dcLayout=(v==='double'?'double':'single'); try{ localStorage.setItem('sec_dc_layout',_dcLayout); }catch(e){} document.querySelectorAll('select.dc-layout').forEach(x=>x.value=_dcLayout); }
 const _dcObs = new MutationObserver(()=>{ const v=getDcLayout(); document.querySelectorAll('select.dc-layout').forEach(x=>{ if(x.value!==v) x.value=v; }); });
 document.addEventListener('DOMContentLoaded',()=>{ setDcLayout(getDcLayout()); _dcObs.observe(document.body,{childList:true,subtree:true}); });
 function buildSheet(title, copies, inner, reprint, layout){
@@ -1402,6 +1403,63 @@ function printHtml(html){
   f.srcdoc=html;
   setTimeout(()=>{ if(f.parentNode) f.remove(); },10*60*1000);
 }
+
+
+/* ============================================================
+   DRAFTS — partly filled forms are kept per user and come back after leaving the page / logging out and in
+   ============================================================ */
+const DRAFTS={
+  t:{root:'sec-tform',txt:['t-from','t-nextdept','t-to','t-product','t-qty','t-remarks','t-approver','t-dept-other','t-mtype-other','t-purpose-other','t-unit-other'],sel:['t-dept','t-mtype','t-purpose','t-unit'],key:['t-from','t-nextdept','t-to','t-product','t-qty','t-remarks']},
+  g:{root:'sec-gform',txt:['g-name','g-empid','g-desig','g-unit','g-approver','g-dept-other','g-perm-other'],sel:['g-dept','g-perm'],key:['g-name']},
+  o:{root:'sec-oform',txt:['o-name','o-approver','o-dept-other','o-perm-other','o-reason'],sel:['o-dept','o-perm'],key:['o-name','o-reason']}
+};
+const DRAFT_MEM={}; let _draftBusy=false; const _draftTimers={};
+function draftKey(f){ return 'sec_draft_'+f+'_'+(currentName||''); }
+function draftStore(f,obj){ const k=draftKey(f); if(obj){ DRAFT_MEM[k]=obj; try{ localStorage.setItem(k,JSON.stringify(obj)); }catch(e){} } else { delete DRAFT_MEM[k]; try{ localStorage.removeItem(k); }catch(e){} } }
+function draftLoad(f){ const k=draftKey(f); if(DRAFT_MEM[k]) return DRAFT_MEM[k]; try{ const x=localStorage.getItem(k); return x?JSON.parse(x):null; }catch(e){ return null; } }
+function clearDraft(f){ if(_draftBusy) return; clearTimeout(_draftTimers[f]); draftStore(f,null); }
+function saveDraft(f){
+  if(_draftBusy||!currentName) return; const D=DRAFTS[f];
+  if(f==='g' && typeof GF!=='undefined' && GF.replaceId) return;
+  if(!D.key.some(i=>$(i)&&$(i).value.trim())){ draftStore(f,null); return; }
+  const o={txt:{},sel:{},at:Date.now()}; D.txt.forEach(i=>{ if($(i)) o.txt[i]=$(i).value; }); D.sel.forEach(i=>{ if($(i)) o.sel[i]=$(i).value; });
+  if(f==='t'){ o.dir=tf.dir; o.ret=tf.ret; o.dcMode=tf.dcMode; if(tf.dcMode==='co') o.txt['t-dcno']=$('t-dcno').value; }
+  if(f==='g'){ o.emp=GF.emp; o.reason=$('g-reason').value; }
+  draftStore(f,o);
+}
+function flushDrafts(){ Object.keys(DRAFTS).forEach(f=>{ if(_draftTimers[f]){ clearTimeout(_draftTimers[f]); _draftTimers[f]=0; saveDraft(f); } }); }
+function onDraftEvent(e){
+  const t=e.target; if(!t||!t.closest||_draftBusy) return;
+  for(const f in DRAFTS){ if(t.closest('#'+DRAFTS[f].root)){ clearTimeout(_draftTimers[f]); _draftTimers[f]=setTimeout(()=>{ _draftTimers[f]=0; saveDraft(f); },300); return; } }
+}
+document.addEventListener('input',onDraftEvent,true); document.addEventListener('change',onDraftEvent,true);
+document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('.tg-btn')) onDraftEvent({target:e.target.closest('.tg-btn')}); },true);
+window.addEventListener('pagehide',flushDrafts); document.addEventListener('visibilitychange',()=>{ if(document.hidden) flushDrafts(); });
+function setSel(id,v){ const el=$(id); if(!el||v==null) return; if([...el.options].some(o=>o.value===v)) el.value=v; }
+function restoreDrafts(){
+  _draftBusy=true; let n=0;
+  try{
+    let d=draftLoad('t');
+    if(d){ n++;
+      if(d.dir) setDir(d.dir); if(d.ret!=null) setRet(d.ret); if(d.dcMode==='co') setDcMode('co');
+      setSel('t-dept',d.sel['t-dept']); onDeptChange(); setSel('t-mtype',d.sel['t-mtype']); onMtypeChange();
+      setSel('t-purpose',d.sel['t-purpose']); onPurposeChange(); setSel('t-unit',d.sel['t-unit']); onUnitChange();
+      Object.keys(d.txt).forEach(i=>{ if($(i)) $(i).value=d.txt[i]; });
+    }
+    for(const f of ['g','o']){ d=draftLoad(f); if(!d) continue; n++;
+      if(f==='g'){ if(d.emp) setGEmp(d.emp); }
+      Object.keys(d.txt).forEach(i=>{ if($(i)) $(i).value=d.txt[i]; });
+      setSel(f+'-dept',d.sel[f+'-dept']); onGDeptChange(f); setSel(f+'-perm',d.sel[f+'-perm']); onPermChange(f);
+      if(f==='g') gSetReason(d.reason||'');
+    }
+    updateSteps();
+  }catch(e){ console.warn('draft restore failed',e); }
+  _draftBusy=false;
+  if(n) setTimeout(()=>toast('Your unsaved draft has been restored.'),500);
+}
+const _initForms0=initForms; initForms=function(){ _draftBusy=true; try{ _initForms0(); } finally{ _draftBusy=false; } restoreDrafts(); };
+const _resetT0=resetTransitForm; resetTransitForm=function(){ _resetT0(); clearDraft('t'); };
+const _resetP0=resetPassForm; resetPassForm=function(pre){ _resetP0(pre); if(!pre){ clearDraft('g'); clearDraft('o'); } else clearDraft(pre); };
 
 /* ----- Delivery / Inward challan ----- */
 function transitSheet(d, reprint){
