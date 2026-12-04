@@ -136,6 +136,8 @@ td.l{text-align:left}
 .ab.no{background:linear-gradient(180deg,#ff9a92,#e5534b)}
 .ab.re{background:linear-gradient(180deg,#ffd27a,#f0922b)}
 .btn.ok{background:linear-gradient(180deg,#8be8ab,#2fa862)}
+.btn.ed,.ab.ed{background:linear-gradient(180deg,#8cc4ff,#3b82d6);color:#04162e}
+.eat{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.eat th{background:#f3e6b8;color:#5a4600;text-align:left;padding:6px}.eat{table-layout:fixed}.eat th:nth-child(1){width:38%}.eat th:nth-child(2){width:34%}.eat td{text-align:left;vertical-align:top;word-break:break-word;padding:5px 6px;border-bottom:1px solid #e4d6a0;color:#222}.eat td.r,.eat th.r{text-align:right}.eat input{width:62px;max-width:100%;text-align:right;padding:6px;border:2px solid #2f7de1;background:#eaf3ff}.eat .chg{color:#b3261e;font-weight:700}.eat tr.tt td{font-weight:700;background:#fff3c4}.eat small{color:#777;font-weight:400}
 .btn.re{background:linear-gradient(180deg,#ffd27a,#f0922b)}
 .ib{width:22px;height:22px;border-radius:6px;border:0;background:linear-gradient(180deg,var(--gold2),var(--gold));color:#000;cursor:pointer;font-size:12px;padding:0;line-height:1}
 .ib:hover{filter:brightness(1.1)}
@@ -2822,7 +2824,7 @@ const qtyTxt=i=>((i.qty==null?'':String(i.qty))+' '+(i.unit||'')).trim();
 function qtyTotal(it){const sums={},extra=[];it.forEach(i=>{const q=String(i.qty==null?'':i.qty).trim();if(!q)return;const n=Number(q);if(!isNaN(n)){const u=i.unit||'';sums[u]=(sums[u]||0)+n}else extra.push(qtyTxt(i))});return Object.entries(sums).map(([u,n])=>(nz(n)+' '+u).trim()).concat(extra).join(' + ')}
 const amtTotal=it=>it.reduce((a,i)=>a+Number(i.amount||0),0);
 const uniq=a=>{const m=new Map();a.forEach(x=>{x=String(x||'').trim();if(x&&!m.has(x.toLowerCase()))m.set(x.toLowerCase(),x)});return [...m.values()]};
-function itemsTable(r,cls){const it=itemsOf(r);return `<table class="itm ${cls||''}"><tr><th>#</th><th>Material / Product</th><th>Vendor</th><th class="r">Qty</th><th class="r">Amount</th></tr>${it.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.material)}</td><td>${esc(i.vendor)}</td><td class="r">${esc(qtyTxt(i))||'-'}</td><td class="r">${inr(i.amount)}</td></tr>`).join('')}<tr class="tt"><td></td><td colspan="2">TOTAL${it.length>1?' ('+it.length+' items)':''}</td><td class="r">${esc(qtyTotal(it))||'-'}</td><td class="r">${inr(amtTotal(it))}</td></tr></table>`}
+function itemsTable(r,cls){const it=itemsOf(r);return `<table class="itm ${cls||''}"><tr><th>#</th><th>Material / Product</th><th>Vendor</th><th class="r">Qty</th><th class="r">Amount</th></tr>${it.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.material)}</td><td>${esc(i.vendor)}</td><td class="r">${esc(qtyTxt(i))||'-'}${i.oqty!=null?`<br><small style="color:#b3261e">was ${esc(String(i.oqty))}</small>`:''}</td><td class="r">${inr(i.amount)}${i.oamt!=null?`<br><small style="color:#b3261e">was ${inr(i.oamt)}</small>`:''}</td></tr>`).join('')}<tr class="tt"><td></td><td colspan="2">TOTAL${it.length>1?' ('+it.length+' items)':''}</td><td class="r">${esc(qtyTotal(it))||'-'}</td><td class="r">${inr(amtTotal(it))}</td></tr></table>`}
 let vens=[];
 let docs=[],pend=[],delDocs=[],exDocs=[];
 const docsOf=id=>docs.filter(d=>d.req_id===id);
@@ -2891,7 +2893,7 @@ function rowHtml(r){
  if(canEdit(r))a+=`<button class="ib e" title="Edit" onclick="formModal('${r.id}')">&#9998;</button>`;
  a+=`<button class="ib d" title="Download" onclick="exportXlsx([rowById('${r.id}')],'${r.req_no}')">&#11015;</button>`;
  if(true)a+=`<button class="ib p" title="${(r.status==='Approved'||r.status==='Confirmed')?'Print approval slip':'Print requisition copy'}" onclick="printSlip('${r.id}')">&#128424;</button>`;
- if(canApproveNow(r))a+=`<button class="ab ok" title="Approve" onclick="approveModal('${r.id}')">Approve</button><button class="ab no" title="Reject" onclick="rejectModal('${r.id}')">Reject</button>`;
+ if(canApproveNow(r))a+=`<button class="ab ok" title="Approve" onclick="approveModal('${r.id}')">Approve</button>${canMgrAct(r)?`<button class="ab ed" title="Edit quantity and approve" onclick="editApproveModal('${r.id}')">Edit &amp; Approve</button>`:''}<button class="ab no" title="Deny" onclick="rejectModal('${r.id}')">Deny</button>`;
  if(canRetrieve(r))a+=`<button class="ab re" title="Retrieve back to Pending" onclick="retrieveReq('${r.id}')">Retrieve</button>`;
  if(isHRc()&&r.status==='Approved')a+=`<button class="ab ok" title="Confirm" onclick="confirmModal('${r.id}')">Confirm</button>`;
  if(me==='Manager')a+=`<button class="ib x" title="Delete" onclick="delReq('${r.id}')">&#128465;</button>`;
@@ -3215,7 +3217,7 @@ function viewModal(id){
  if(r.status==='Confirmed')h+=`<div>HR Confirmed</div><div>${fDT(r.hr_confirmed_at)}</div><div>HR Remarks</div><div>${esc(r.hr_remarks)||'-'}</div>`;
  h+='</div><div class="acts">';
  if(true)h+=`<button class="btn prn" onclick="printSlip('${r.id}')">&#128424; ${(r.status==='Approved'||r.status==='Confirmed')?'Print Approval Slip':'Print Requisition Copy'}</button>`;
- if(canApproveNow(r))h+=`<button class="btn ok" onclick="approveModal('${r.id}')">Approve</button><button class="btn red" onclick="rejectModal('${r.id}')">Reject</button>`;
+ if(canApproveNow(r))h+=`<button class="btn ok" onclick="approveModal('${r.id}')">Approve</button>${canMgrAct(r)?`<button class="btn ed" onclick="editApproveModal('${r.id}')">Edit &amp; Approve</button>`:''}<button class="btn red" onclick="rejectModal('${r.id}')">Deny</button>`;
  if(canRetrieve(r))h+=`<button class="btn re" onclick="retrieveReq('${r.id}')">Retrieve</button>`;
  h+=`<button class="btn" onclick="exportXlsx([rowById('${r.id}')],'${r.req_no}')">&#11015; Download</button><button class="btn dark" onclick="closeModal()">Close</button></div>`;
  openModal(h);
@@ -3250,13 +3252,50 @@ function initSig(key){key=key||'manager_sign';
  cv.onpointerup=cv.onpointercancel=()=>{sig.drawing=false};
 }
 function clearSig(){const cv=$('#cv'),g=cv.getContext('2d');g.save();g.setTransform(1,0,0,1,0,0);g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.restore();sig.signed=false;sig.dirty=true}
-async function doApprove(id){
+const r2=x=>Math.round(x*100)/100;
+const eaNum=i=>{const t=String(i.qty==null?'':i.qty).trim(),q=Number(t);return t!==''&&!isNaN(q)&&q>0?q:null};
+let EAI=[];
+function eaCalc(){let ta=0;
+ EAI.forEach((i,n)=>{const q0=eaNum(i),el=document.getElementById('eq'+n);let nq=q0,am=Number(i.amount||0);
+  if(q0!=null&&el){nq=Number(el.value);if(el.value.trim()===''||isNaN(nq)||nq<0)nq=q0;am=r2(Number(i.amount||0)/q0*nq)}
+  i._nq=nq;i._na=am;ta+=am;const c=document.getElementById('ea'+n);if(c){c.textContent=inr(am);c.className='r'+(am!==Number(i.amount||0)?' chg':'')}
+  const w=document.getElementById('ew'+n);if(w)w.style.display=(q0!=null&&nq!==q0)?'inline':'none'});
+ const o=EAI.reduce((a,i)=>a+Number(i.amount||0),0);document.getElementById('eatot').innerHTML=inr(ta)+(r2(ta)!==r2(o)?' <small>(was '+inr(o)+')</small>':'');
+}
+function editApproveModal(id){
+ const r=rowById(id);EAI=itemsOf(r).map(i=>Object.assign({},i));
+ const rowsH=EAI.map((i,n)=>{const q0=eaNum(i);return `<tr><td>${esc(i.material)}<br><small>${esc(i.vendor)}</small></td><td>${q0!=null?`<input id="eq${n}" type="text" inputmode="decimal" value="${nz(q0)}" oninput="this.value=this.value.replace(/[^0-9.]/g,'');eaCalc()"> ${esc(i.unit||'')}<br><small id="ew${n}" class="chg" style="display:none">was ${nz(q0)}</small>`:esc(qtyTxt(i))||'-'}</td><td class="r" id="ea${n}">${inr(i.amount)}</td></tr>`}).join('');
+ openModal(`<h3>Edit &amp; Approve ${esc(r.req_no)}</h3><div style="font-size:13px">${esc(r.unit)} &middot; ${esc(r.invoice_type)}</div>
+ <table class="eat"><tr><th>Material / Vendor</th><th>Qty (edit)</th><th class="r">Amount</th></tr>${rowsH}<tr class="tt"><td colspan="2">Total</td><td class="r" id="eatot">${inr(amtTotal(EAI))}</td></tr></table>
+ <div class="note2">Amount = new quantity &times; original rate. The requester sees what you changed and your remark.</div>
+ ${docsBlock(r)}
+ <label>Remark * (shown to the requester)</label><textarea id="ea_rem" placeholder="Why is the quantity changed?"></textarea>
+ <div class="note2">${lvl(r)===2?'Level 2 requisition - your approval is recorded and it then waits for the CEO with your changes.':'Level 1 requisition - after your approval it goes to HR.'}</div>
+ <label>Manager Name *</label><input id="a_name" value="${esc(settings.manager_name||myName||'')}" placeholder="Full name">
+ <label>Digital Signature (optional - if left blank the slip shows "Approved Digitally")</label>
+ <canvas id="cv"></canvas>
+ <div style="margin-top:6px"><button class="btn sm dark" onclick="clearSig()">Clear</button></div>
+ <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="a_rem" checked style="width:auto"> Remember my name &amp; signature</label>
+ <div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn ed" onclick="doApprove('${id}',true)">&#9998; Approve with changes</button></div>`);
+ initSig('manager_sign');eaCalc();
+}
+function eaBuild(r){
+ eaCalc();const rm=$('#ea_rem').value.trim(),ch=[];
+ EAI.forEach(i=>{const q0=eaNum(i);if(q0!=null&&i._nq!==q0)ch.push((i.material||'Item')+' qty '+nz(q0)+' to '+nz(i._nq)+' (amount '+inr(i.amount)+' to '+inr(i._na)+')')});
+ if(!ch.length){toast('Nothing changed - use Approve instead');return null}
+ if(!rm){toast('Enter a remark');return null}
+ const items=EAI.map(i=>{const q0=eaNum(i),o=Object.assign({},i);delete o._nq;delete o._na;if(q0!=null&&i._nq!==q0){o.oqty=i.oqty!=null?i.oqty:i.qty;o.oamt=i.oamt!=null?i.oamt:i.amount;o.qty=nz(i._nq);o.amount=i._na}return o});
+ const note='Manager edit ('+($('#a_name').value.trim())+'): '+ch.join('; ')+'. Remark: '+rm;
+ return {items:items,qty:qtyTotal(items),amount:r2(amtTotal(items)),remarks:(r.remarks?r.remarks+' | ':'')+note};
+}
+async function doApprove(id,edit){
  const name=$('#a_name').value.trim(),isC=me==='CEO',r=rowById(id);
  if(!name){toast('Enter '+(isC?'CEO':'Manager')+' name');return}
+ let extra={};if(edit){extra=eaBuild(r);if(!extra)return}
  const img=sig.signed?$('#cv').toDataURL('image/png'):null,now=new Date().toISOString();
  const patch=isC?{ceo_by:name,ceo_at:now,ceo_signature:img}:{approved_by:name,approved_at:now,signature:img};
  const done=lvl(r)===1||(isC?mgrDone(r):ceoDone(r));
- patch.status=done?'Approved':'Pending';patch.reject_reason=null;
+ patch.status=done?'Approved':'Pending';patch.reject_reason=null;Object.assign(patch,extra);
  try{
   await db.update(id,patch);
   if($('#a_rem').checked){await db.setSetting(isC?'ceo_name':'manager_name',name);if(img)await db.setSetting(isC?'ceo_sign':'manager_sign',img)}
@@ -3265,8 +3304,8 @@ async function doApprove(id){
 }
 function rejectModal(id){
  const r=rowById(id);
- openModal(`<h3>Reject ${esc(r.req_no)}</h3><label>Reason *</label><textarea id="rj"></textarea>
- <div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn red" onclick="doReject('${id}')">Reject</button></div>`);
+ openModal(`<h3>Deny ${esc(r.req_no)}</h3><label>Reason *</label><textarea id="rj"></textarea>
+ <div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn red" onclick="doReject('${id}')">Deny</button></div>`);
 }
 async function doReject(id){
  const t=$('#rj').value.trim();if(!t){toast('Enter a reason');return}
@@ -3351,7 +3390,7 @@ function printSlip(id){
  <tr><td class="k">Status</td><td colspan="3">${pend?`<b>${esc(r.status==='Pending'&&!L2?'Pending - waiting for Manager approval':stLabel(r)).toUpperCase()}</b>${L2?' (Level 2 - Manager + CEO)':''}${r.status==='Rejected'&&r.reject_reason?' - '+esc(r.reject_reason):''}`:`<b>APPROVED</b>${L2?' (Level 2 - Manager + CEO)':''}`}${hrOk?' &middot; CONFIRMED by Accountant on '+fDT(r.hr_confirmed_at):''}</td></tr>
  </table>
  <table class="it"><thead><tr><th style="width:5%">#</th><th>Material / Product</th><th>Vendor</th><th class="r">Quantity</th><th class="r">Amount</th></tr></thead><tbody>
- ${it.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.material)}</td><td>${esc(i.vendor)}</td><td class="r">${esc(qtyTxt(i))||'-'}</td><td class="r">${inr(i.amount)}</td></tr>`).join('')}
+ ${it.map((i,n)=>`<tr><td>${n+1}</td><td>${esc(i.material)}</td><td>${esc(i.vendor)}</td><td class="r">${esc(qtyTxt(i))||'-'}${i.oqty!=null?`<br><small style="color:#b3261e">was ${esc(String(i.oqty))}</small>`:''}</td><td class="r">${inr(i.amount)}${i.oamt!=null?`<br><small style="color:#b3261e">was ${inr(i.oamt)}</small>`:''}</td></tr>`).join('')}
  <tr class="tt"><td></td><td colspan="2">TOTAL${it.length>1?' ('+it.length+' items)':''}</td><td class="r">${esc(qtyTotal(it))||'-'}</td><td class="r">${inr(amtTotal(it))}</td></tr></tbody></table>
  <div class="sg"><div>${pend&&!r.approved_by?'<div class="sp2"></div>':sig(r.signature,apDt)}<div class="ln"><b>${esc(r.approved_by||'')}</b><br>Manager${r.signature?' (Digitally Signed)':''}</div></div>
  ${L2?`<div>${pend&&!r.ceo_by?'<div class="sp2"></div>':sig(r.ceo_signature,ceoDt)}<div class="ln"><b>${esc(r.ceo_by||'')}</b><br>CEO${r.ceo_signature?' (Digitally Signed)':''}</div></div>`:''}

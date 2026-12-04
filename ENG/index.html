@@ -621,15 +621,17 @@ const API={
     const t=find(id);if(!t||!isRaiser(t,user)||t.status!=='raised')throw new Error('Only a ticket in "Raised" can be deleted by its raiser.');
     DB.tickets=DB.tickets.filter(x=>x.id!==id);saveDB();
   },
-  approve(id,user){
+  approve(id,user,edit){
     if(!['manager','ceo'].includes(user.role))throw new Error('Not allowed for your role.');
     const t=find(id);if(!t)throw new Error('Ticket not found.');
     if(t.status!=='raised')throw new Error('This ticket is already "'+stText(t)+'" — action not allowed.');
     const l2=(t.lvl||1)===2,w=t.rw?'Rework ':'';
+    let ew='';
+    if(edit){if(user.role!=='manager')throw new Error('Only the Manager can edit and approve.');const rm=(edit.rem||'').trim();if(!rm)throw new Error('A remark is required.');const nv=Number(edit.amt);if(!(nv>=0)||String(edit.amt).trim()==='')throw new Error('Enter the new amount.');const o=t.quoted==null?null:Number(t.quoted);if(o===nv)throw new Error('Amount not changed - use Approve instead.');if(t.quotedOrig==null)t.quotedOrig=o;t.quoted=nv;t.editRemark=rm;ew=' — changed quoted amount '+(o==null?'(none)':money(o))+' to '+money(nv)+'. Remark: '+rm}
     if(user.role==='ceo'){if(!l2)throw new Error('This is a Level 1 ticket — Manager approval only.');if(t.ceoOk)throw new Error('Already approved by the CEO.');t.ceoOk=true;t.ceoBy=user.name}
     else{if(t.mgrOk)throw new Error('Already approved by the Manager.');t.mgrOk=true;t.mgrBy=user.name}
-    if(t.mgrOk&&(!l2||t.ceoOk)){const now=Date.now();t.status='running';t.decidedAt=now;t.decidedBy=l2?(t.mgrBy+' & '+t.ceoBy):t.mgrBy;t.acceptedAt=now;t.acceptedBy='Engineering team';t.auto=true;t.history.push({at:now,by:user.name,act:w+'Approved'+(l2?' (final — both levels done)':'')+' — assigned to Engineering, timer started'})}
-    else t.history.push({at:Date.now(),by:user.name,act:w+'Approved by '+(user.role==='ceo'?'CEO':'Manager')+' — awaiting '+(user.role==='ceo'?'Manager':'CEO')});
+    if(t.mgrOk&&(!l2||t.ceoOk)){const now=Date.now();t.status='running';t.decidedAt=now;t.decidedBy=l2?(t.mgrBy+' & '+t.ceoBy):t.mgrBy;t.acceptedAt=now;t.acceptedBy='Engineering team';t.auto=true;t.history.push({at:now,by:user.name,act:w+(edit?'Approved with changes':'Approved')+(l2?' (final — both levels done)':'')+' — assigned to Engineering, timer started'+ew})}
+    else t.history.push({at:Date.now(),by:user.name,act:w+(edit?'Approved with changes by ':'Approved by ')+(user.role==='ceo'?'CEO':'Manager')+' — awaiting '+(user.role==='ceo'?'Manager':'CEO')+ew});
     saveDB();return t},
   deny(id,reason,user){reason=(reason||'').trim();if(!reason)throw new Error('A reason is required.');
     if(!['manager','ceo'].includes(user.role))throw new Error('Not allowed for your role.');
@@ -1162,7 +1164,7 @@ function pageApprovals(p){
   const lobAll=ceo?[]:vis().filter(t=>t.status==='approved'||(t.status==='running'&&t.auto)).sort((a,b)=>a.decidedAt-b.decidedAt);
   const tb=showRw()?S.tab.approvals:'new';
   const q=all.filter(t=>tb==='rework'?t.rw>0:!t.rw),lob=lobAll.filter(t=>tb==='rework'?t.rw>0:!t.rw);
-  const acts=t=>(canApprove(t,S.user)?`<button class="btn ok sm" data-act="approve" data-id="${t.id}">✓ Approve</button>`:`<span class="muted" style="font-size:11px">${esc(stText(t))}</span>`)+`<button class="btn bad sm" data-act="denyask" data-id="${t.id}">✕ Deny</button>`;
+  const acts=t=>(canApprove(t,S.user)?`<button class="btn ok sm" data-act="approve" data-id="${t.id}">✓ Approve</button>${S.user.role==='manager'?`<button class="btn sm" style="background:linear-gradient(180deg,#8cc4ff,#3b82d6);color:#04162e" data-act="editappr" data-id="${t.id}">✎ Edit &amp; Approve</button>`:''}`:`<span class="muted" style="font-size:11px">${esc(stText(t))}</span>`)+`<button class="btn bad sm" data-act="denyask" data-id="${t.id}">✕ Deny</button>`;
   p.innerHTML=(showRw()?tabBar('approvals',all.filter(t=>!t.rw).length,all.filter(t=>t.rw).length):'')+`<div class="ph"><h2>${tb==='rework'?'Rework — pending approval':'Pending approval'} (${q.length})</h2></div>`+
     list(q,t=>card(t,acts(t),{repeatInfo:true}),tb==='rework'?'No rework waiting for approval.':'No tickets waiting for approval.')+
     (ceo?'':`<div class="ph" style="margin-top:26px"><h2>Approved — assigned to Engineering (${lob.length})</h2></div>`+
@@ -1271,7 +1273,7 @@ function tkNo(t){return `<b>${esc(dno(t.no))}</b>${isSelf(t)?' <span class="l2b"
 function xpand(st,L){
   if(!L.length)return '<i>No tickets in this status for this unit.</i>';
   const sm=`<tr>`;let H,R;
-  const act=t=>dview(t)+(canApprove(t,S.user)?` <button class="btn ok sm" data-act="approve" data-id="${t.id}">Approve</button>`:'')+(t.status==='raised'&&(S.user.role==='manager'||(S.user.role==='ceo'&&(t.lvl||1)===2))?` <button class="btn bad sm" data-act="denyask" data-id="${t.id}">Deny</button>`:'');
+  const act=t=>dview(t)+(canApprove(t,S.user)?` <button class="btn ok sm" data-act="approve" data-id="${t.id}">Approve</button>${S.user.role==='manager'?` <button class="btn sm" style="background:linear-gradient(180deg,#8cc4ff,#3b82d6);color:#04162e" data-act="editappr" data-id="${t.id}">Edit &amp; Approve</button>`:''}`:'')+(t.status==='raised'&&(S.user.role==='manager'||(S.user.role==='ceo'&&(t.lvl||1)===2))?` <button class="btn bad sm" data-act="denyask" data-id="${t.id}">Deny</button>`:'');
   if(st==='raised'){H=['Ticket','Raised by / Dept','Problem','Quoted','Approval status','Waiting','Action'];R=t=>[tkNo(t),esc(t.raisedByName)+' / '+esc(t.dept),esc(cut(t.problem,70)),money(t.quoted),esc(stText(t)),waitCell(t),act(t)]}
   else if(st==='approved'){H=['Ticket','Dept','Problem','Quoted','Approved by','Waiting in lobby',''];R=t=>[tkNo(t),esc(t.dept),esc(cut(t.problem,70)),money(t.quoted),esc(t.decidedBy||'—'),waitCell(t),dview(t)]}
   else if(st==='running'){H=['Ticket','Dept','Problem','Quoted','Accepted by','Running for',''];R=t=>[tkNo(t),esc(t.dept),esc(cut(t.problem,70)),money(t.quoted),esc(t.acceptedBy||'—'),waitCell(t),dview(t)]}
@@ -1388,6 +1390,10 @@ function confModal(id,rw){
    <div class="hint">${rw?'The ticket goes back for approval ('+((t.lvl||1)===2?'Manager + CEO':'Manager')+') and then to Engineering as REWORK.':'Closing moves the ticket to the Log.'}</div>
    <div class="ma"><button class="btn ghost" data-act="closemodal">Cancel</button><button class="btn ${rw?'bad':'ok'}" id="cf-go" data-act="${rw?'rwgo':'confgo'}" data-id="${id}" disabled>${rw?'↻ Send for Rework':'✓ Confirm & Close'}</button></div>`);
   $('cf-text').addEventListener('input',e=>$('cf-go').disabled=!e.target.value.trim());
+}
+function editApprModal(id){
+  const t=find(id);
+  openModal(`<h3>Edit &amp; Approve ${esc(dno(t.no))}</h3><div class="ms">${esc(itemLabel(t))}</div><div class="fr"><label class="lb">Quoted amount (₹) <i style="color:var(--bad);font-style:normal">*</i></label><input type="number" min="0" step="any" id="ea-amt" value="${t.quoted==null?'':t.quoted}"><div class="muted" style="font-size:12px;margin-top:3px">Original: ${money(t.quoted)}</div></div><div class="fr"><label class="lb">Remark <i style="color:var(--bad);font-style:normal">*</i></label><textarea id="ea-rem" placeholder="Why is it changed?"></textarea></div><div class="ma"><button class="btn ghost" data-act="closemodal">Cancel</button><button class="btn" style="background:linear-gradient(180deg,#8cc4ff,#3b82d6);color:#04162e" data-act="editapprgo" data-id="${id}">✎ Approve with changes</button></div>`);
 }
 function denyModal(id){
   const t=find(id);
@@ -1508,6 +1514,8 @@ document.addEventListener('click',e=>{
     case 'del':if(confirm('Delete this ticket? This cannot be undone.'))run(()=>API.remove(id,S.user));break;
     case 'approve':run(()=>{const t=API.approve(id,S.user);toast(t.status==='approved'?'Approved — now in the Engineering lobby.':'Your approval is recorded — waiting for the '+(S.user.role==='ceo'?'Manager':'CEO')+'.')});break;
     case 'denyask':denyModal(id);break;
+    case 'editappr':editApprModal(id);break;
+    case 'editapprgo':try{const t=API.approve(id,S.user,{amt:$('ea-amt').value,rem:$('ea-rem').value});closeModal();render();toast(t.status==='approved'||t.status==='running'?'Approved with changes — now in the Engineering lobby.':'Your approval is recorded — waiting for the CEO.')}catch(err){toast(err.message)}break;
     case 'denygo':try{API.deny(id,$('deny-reason').value,S.user);closeModal();render();toast('Ticket denied.')}catch(err){toast(err.message)}break;
     case 'retrieve':if(confirm('Retrieve this ticket back to the approval queue?'))run(()=>{API.retrieve(id,S.user);toast('Retrieved to approval queue.')});break;
     case 'accept':run(()=>{API.accept(id,S.user);toast('Accepted — timer is running.');S.page='progress'});break;
