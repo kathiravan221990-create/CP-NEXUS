@@ -444,20 +444,22 @@ async function empLoad(){const j=await emCall({action:'list'});em=j.items||[]}
 const emD=v=>v&&/^\d{4}-\d\d-\d\d/.test(v)?String(v).slice(0,10).split('-').reverse().join('-'):(v||'-');
 const emMo=(v,u)=>'Rs '+(Number(v)||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})+(u?' '+u:'');
 function emCard(x){const mth=x.pay_type==='Monthly',u=mth?'per month':'per day',r=x.rate||{};
- const sub=[x.contractor,x.designation,x.grp&&x.grp.trim(),'Joining '+emD(x.doj),'Prepared by '+(x.prepared_by_name||'-')].filter(Boolean).join(' · ');
- return `<div class="ac rq"><div class="ach"><span class="tp">NEW EMPLOYEE</span><b class="no">${esc(x.emp_id)}</b><span class="age">waiting ${ageTxt(x.prepared_at)}</span></div>
+ const rj=x.kind==='rejoin';
+ const sub=[x.contractor,x.designation,x.grp&&x.grp.trim(),(rj?'Rejoining ':'Joining ')+emD(x.doj),rj&&x.mode?emMode[x.mode]:'',(rj?'Requested by ':'Prepared by ')+(x.prepared_by_name||'-')].filter(Boolean).join(' · ');
+ return `<div class="ac rq"><div class="ach"><span class="tp">${x.kind==='rejoin'?'REJOIN':'NEW EMPLOYEE'}</span><b class="no">${esc(x.emp_id)}</b><span class="age">waiting ${ageTxt(x.prepared_at)}</span></div>
  <div class="acm">${esc(x.name)} &middot; ${mth?'Monthly salary':'Daily wage'} &middot; Basic ${emMo(r.basic,u)}</div><div class="acs">${esc(sub)}</div>
  <div class="acf"><b class="amt">${emMo((+r.basic||0)+(+r.hra||0)+(+r.incentive||0),u)}</b><button class="btn sm dark" onclick="emView('${esc(x.emp_id)}')">&#128065; View</button><button class="btn sm ok" onclick="emApproveAsk('${esc(x.emp_id)}')">&#10003; Approve</button><button class="btn sm red" onclick="emRejectAsk('${esc(x.emp_id)}')">&#10005; Reject</button></div></div>`}
-const emBy=id=>em.find(x=>x.emp_id===id);
+const emBy=id=>em.find(x=>x.emp_id===id&&x.status==='PENDING')||em.find(x=>x.emp_id===id);
+const emMode={old:'Old structure',current:'Current salary structure',manual:'Manual'};
 function emView(id){const x=emBy(id);if(!x)return;const mth=x.pay_type==='Monthly',u=mth?'per month':'per day',r=x.rate||{};
  const row=(a,b)=>`<tr><td style="padding:5px 8px;border:1px solid #ccd;width:42%">${a}</td><td style="padding:5px 8px;border:1px solid #ccd"><b>${b}</b></td></tr>`;
  openModal(`<h3>${esc(x.emp_id)} &middot; ${esc(x.name)}</h3><table style="width:100%;border-collapse:collapse;font-size:13px">
- ${row('Contractor',esc(x.contractor))}${row('Designation',esc(x.designation))}${row('Group',esc(x.grp&&x.grp.trim()))}${row('Gender / DOB',esc(x.gender)+' &middot; '+emD(x.dob))}${row('Date of joining',emD(x.doj))}${row('Mobile',esc(x.mobile))}
+ ${row('Contractor',esc(x.contractor))}${row('Designation',esc(x.designation))}${row('Group',esc(x.grp&&x.grp.trim()))}${row('Gender / DOB',esc(x.gender)+' &middot; '+emD(x.dob))}${x.kind==='rejoin'?row('Request','REJOIN (back to work)')+row('Rejoin date',emD(x.doj))+row('Salary structure',esc(emMode[x.mode]||'-')):row('Date of joining',emD(x.doj))}${row('Mobile',esc(x.mobile))}
  ${row('Pay type',mth?'MONTHLY SALARY':'DAILY WAGE')}${row('Weekly off paid',x.paid_weekly_off?'YES':'NO')}${row('Basic',emMo(r.basic,u))}${row('HRA',emMo(r.hra,u))}${row('Incentive',emMo(r.incentive,u))}${row('Sunday rate',emMo(r.sunday_rate))}
- ${row('Total '+u,emMo((+r.basic||0)+(+r.hra||0)+(+r.incentive||0)))}${row('Prepared by',esc(x.prepared_by_name||'-')+' &middot; '+emD(x.prepared_at))}</table>
+ ${row('Gross '+u+' (Basic + HRA + Incentive)',emMo((+r.basic||0)+(+r.hra||0)+(+r.incentive||0)))}${row(x.kind==='rejoin'?'Requested by':'Prepared by',esc(x.prepared_by_name||'-')+' &middot; '+emD(x.prepared_at))}</table>
  <div class="acts"><button class="btn dark" onclick="closeModal()">Close</button><button class="btn red" onclick="emRejectAsk('${esc(id)}')">Reject</button><button class="btn ok" onclick="emApproveAsk('${esc(id)}')">Approve</button></div>`)}
 function emApproveAsk(id){const x=emBy(id);if(!x)return;
- openModal(`<h3>Approve ${esc(x.emp_id)} &middot; ${esc(x.name)}</h3><div style="font-size:13px">After approval the employee is added to payroll and attendance.</div><label>Comment (optional)</label><textarea id="emc" placeholder="Any note for HR"></textarea>
+ openModal(`<h3>Approve ${esc(x.emp_id)} &middot; ${esc(x.name)}</h3><div style="font-size:13px">${x.kind==='rejoin'?'After approval the employee is active again from the rejoin date, with the chosen salary, and is added to payroll and attendance.':'After approval the employee is added to payroll and attendance.'}</div><label>Comment (optional)</label><textarea id="emc" placeholder="Any note for HR"></textarea>
  <div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn ok" onclick="emDecide('${esc(id)}','approve')">Approve</button></div>`)}
 function emRejectAsk(id){const x=emBy(id);if(!x)return;
  openModal(`<h3>Reject ${esc(x.emp_id)} &middot; ${esc(x.name)}</h3><label>Reason *</label><textarea id="emc" placeholder="Why is it rejected?"></textarea>
@@ -473,7 +475,7 @@ function render(){
  document.title=(n?'('+n+') ':'')+'CP Approvals';
  const IC={ALL:'&#128203;',WC:'&#128295;',RQ:'&#128722;',EM:'&#128119;',GP:'&#127903;'};
  const fb=(k,c,l)=>`<button class="fb${filter===k?' on':''}" onclick="filter='${k}';render()"><i class="fe">${IC[k]}</i><span>${l}</span><b>${c}</b></button>`;
- $('#tiles').innerHTML=`<div class="fbs">${fb('ALL',n,'All')}${fb('WC',wc.length,'Work Card')}${fb('RQ',rq.length,'Requisition')}${ME&&ME.role==='manager'?fb('EM',emP.length,'New Employee'):''}${ME&&ME.role==='manager'?fb('GP',gp.length,'Gate Pass'):''}</div>`;
+ $('#tiles').innerHTML=`<div class="fbs">${fb('ALL',n,'All')}${fb('WC',wc.length,'Work Card')}${fb('RQ',rq.length,'Requisition')}${ME&&ME.role==='manager'?fb('EM',emP.length,'New / Rejoin'):''}${ME&&ME.role==='manager'?fb('GP',gp.length,'Gate Pass'):''}</div>`;
  const s=q.trim().toLowerCase();
  let items=[];
  if(filter!=='RQ'&&filter!=='EM'&&filter!=='GP')wc.forEach(t=>items.push({k:'WC',id:t.id,ts:t.raised_at,t}));
