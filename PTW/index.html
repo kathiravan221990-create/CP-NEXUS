@@ -59,7 +59,9 @@ textarea.f{width:100%;min-height:64px;resize:vertical}
 .f.bad{border-color:#ff6b6b;box-shadow:0 0 0 2px rgba(255,107,107,.45)}
 .chip{display:inline-flex;align-items:center;padding:4px 12px;border-radius:14px;border:1px solid var(--gold);color:var(--gold2);font-weight:600;font-size:12.5px;margin:0 6px 6px 0;cursor:pointer;user-select:none;background:transparent;font-family:inherit}
 .chip.on{background:var(--gold);color:#000}
-.catgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}.catgrid .chip{margin:0;justify-content:flex-start;padding:7px 12px;border-radius:12px}@media(max-width:560px){.catgrid{grid-template-columns:repeat(2,1fr)}}
+.tools{grid-column:1/4;margin-top:8px;padding:10px;border:1px dashed #b8a24a;border-radius:8px;background:#fffbe6}.tools .sub{color:#4a3d00}.tchk{text-align:left;display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #c9b45a;border-radius:10px;background:#fff;color:#1a2540;font-weight:600;font-size:12.5px;cursor:pointer}.tchk.on{background:#d8f2df;border-color:#2e9e5b}.tchk input{width:16px;height:16px;flex:none}
+.chip.lock{cursor:default}.chip .lk{margin-left:6px;font-size:11px}.catgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}.catgrid .chip{margin:0;justify-content:flex-start;padding:7px 12px;border-radius:12px}@media(max-width:560px){.catgrid{grid-template-columns:repeat(2,1fr)}}
+.catgrid.ppegrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.ppegrid .chip{white-space:nowrap;overflow:hidden}
 .chip i.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(0,0,0,.35);display:inline-block;margin-right:6px}
 .b{background:var(--gold);color:#000;padding:8px 15px;border-radius:7px;font-size:13px;font-weight:700;border:0;cursor:pointer;font-family:inherit}
 .b:disabled{opacity:.55;cursor:not-allowed}
@@ -195,6 +197,28 @@ const CATS=[
  ['Excavation','#ef7d18','trench'],['Lifting and rigging','#1e6fd0','hook'],['LOTO / energy isolation','#1e6fd0','lock'],['Guard removal','#1e6fd0','gear'],
  ['Line breaking','#6d4a2b','pipe'],['Roof work','#1b8a3e','roof'],['Contractor work','#8a93a5','person'],['General','#8a93a5','general']];
 const PPE=[['Helmet','helmet'],['Safety shoes','shoe'],['Gloves','glove'],['Welding shield','shield'],['Goggles','goggle'],['Face shield','face'],['Ear plug','ear'],['Respirator','mask'],['Harness','harness'],['Reflective jacket','vest'],['Chemical PPE','flask'],['Other','dots']];
+const PPEBASE=['Helmet','Safety shoes'];
+const PPEREQ={'Hot work':['Gloves','Welding shield','Goggles'],'Electrical':['Gloves','Goggles','Face shield'],'Work at height':['Harness','Gloves'],'Confined space':['Respirator','Harness'],
+ 'Excavation':['Gloves','Reflective jacket'],'Lifting and rigging':['Gloves','Reflective jacket'],'LOTO / energy isolation':['Gloves'],'Guard removal':['Gloves','Goggles'],
+ 'Line breaking':['Gloves','Goggles','Face shield','Chemical PPE'],'Roof work':['Harness','Gloves'],'Contractor work':['Reflective jacket'],'General':[]};
+const PPESUG={'Hot work':['Face shield','Ear plug','Respirator'],'Electrical':['Ear plug','Reflective jacket'],'Work at height':['Goggles','Reflective jacket','Ear plug'],
+ 'Confined space':['Goggles','Gloves','Chemical PPE','Face shield','Reflective jacket'],'Excavation':['Goggles','Ear plug'],'Lifting and rigging':['Goggles','Ear plug'],
+ 'LOTO / energy isolation':['Goggles','Face shield'],'Guard removal':['Ear plug','Face shield'],'Line breaking':['Respirator','Reflective jacket'],'Roof work':['Goggles','Reflective jacket'],
+ 'Contractor work':['Gloves','Goggles'],'General':[]};
+function ppeLock(){const m={};PPEBASE.forEach(n=>m[n]=['all work']);(R.categories||[]).forEach(c=>(PPEREQ[c]||[]).forEach(n=>{(m[n]=m[n]||[]);if(!m[n].includes(c))m[n].push(c)}));return m}
+function ppeSync(){const L=ppeLock();if(!R._px)R._px=(R.ppe||[]).filter(n=>!L[n]);R._px=R._px.filter(n=>!L[n]);const nv=PPE.map(p=>p[0]).filter(n=>L[n]||R._px.includes(n));if(JSON.stringify(nv)!==JSON.stringify(R.ppe||[])){R.ppe=nv;touch('ppe')}}
+function ppeHTML(){ppeSync();const L=ppeLock();const S=[];(R.categories||[]).forEach(c=>(PPESUG[c]||[]).forEach(n=>{if(!L[n]&&!S.includes(n))S.push(n)}));
+ const chip=(n,i)=>L[n]?`<button type="button" class="chip on lock" data-lockppe="1" title="Required for: ${esc(L[n].join(', '))}">${ico(i,20,'flex:none;margin-right:6px')}${esc(n)}<span class="lk">&#128274;</span></button>`:`<button type="button" class="chip ${R.ppe.includes(n)?'on':''}" data-ppe="${esc(n)}">${ico(i,20,'flex:none;margin-right:6px')}${esc(n)}</button>`;
+ const lockedC=PPE.filter(([n])=>L[n]).map(([n,i])=>chip(n,i)).join('');
+ const showAll=!!R._ppeAll||!(R.categories||[]).length;
+ const optC=PPE.filter(([n])=>!L[n]&&(S.includes(n)||R.ppe.includes(n)||showAll||n==='Other')).map(([n,i])=>chip(n,i)).join('');
+ const hidden=PPE.filter(([n])=>!L[n]&&!S.includes(n)&&!R.ppe.includes(n)&&n!=='Other').length;
+ const why=(R.categories||[]).filter(c=>(PPEREQ[c]||[]).length).map(c=>`<div><b>${esc(c)}</b>: ${esc(PPEREQ[c].join(', '))}</div>`).join('');
+ return `<div class="sub" style="margin-bottom:6px;color:var(--gold2)"><b>Required for your work</b> <span class="lk">&#128274;</span> locked</div><div class="catgrid ppegrid">${lockedC}</div>
+ <div class="sub" style="margin:12px 0 6px;color:var(--gold2)"><b>${(R.categories||[]).length?'Related extras for your work':'Optional PPE'}</b> tick any you also need</div><div class="catgrid ppegrid">${optC||'<span class="mut">No related extras. Use Other below if needed.</span>'}</div>
+ ${(R.categories||[]).length&&hidden>0?`<div style="margin-top:8px"><button type="button" class="b l" id="ppeall">${R._ppeAll?'Show only related PPE':'Show all other PPE ('+hidden+')'}</button></div>`:''}
+ <div class="mut" style="margin-top:10px">Locked PPE is required for the work category you chose (Helmet and Safety shoes for all work).${why?'<div style="margin-top:6px">'+why+'</div>':''}</div>`}
+function bindPPE(){const b=$('ppebox');if(!b)return;const pa=$('ppeall');if(pa)pa.onclick=()=>{R._ppeAll=!R._ppeAll;b.innerHTML=ppeHTML();bindPPE()};b.querySelectorAll('[data-ppe]').forEach(x=>x.onclick=()=>{const n=x.dataset.ppe;R._px=R._px||[];const k=R._px.indexOf(n);k<0?R._px.push(n):R._px.splice(k,1);ppeSync();touch('ppe');b.innerHTML=ppeHTML();bindPPE()})}
 const ERR={reason_needed:'Please write a reason.',bad_hours:'Choose 1 to 6 hours.',already_pending:'An extension is already waiting for approval.',not_active:'The permit is not active.',permit_not_active:'The permit is not active any more.',bad_outcome:'Choose how to close the permit.',not_found:'Permit not found.',not_allowed:'You are not allowed to do this.',not_allowed_now:'This permit cannot be changed now.',not_found:'Permit not found.',not_draft:'This permit is no longer a draft.',incomplete:'Some details are missing.'};
 
 /* ================= helpers ================= */
@@ -325,7 +349,7 @@ function renderRaise(){
  <div style="margin-top:8px"><button type="button" class="b l" id="addw">+ Add worker</button> <span class="mut">Persons on job: <b>${R.personnel.length}</b>. Names are typed in.</span></div>
 </div>
 <div class="card"><h2>${ico('helmet',26)}D. PPE required</h2>
- ${PPE.map(([n,i])=>`<button type="button" class="chip ${R.ppe.includes(n)?'on':''}" data-ppe="${esc(n)}">${ico(i,20,'flex:none;margin-right:6px')}${esc(n)}</button>`).join('')}
+ <div id="ppebox">${ppeHTML()}</div>
 </div></div>
 <div style="display:flex;justify-content:flex-end"><button class="b" data-s="2">Next: Safety checks &rarr;</button></div>`;
   } else if(STEP===2){
@@ -355,8 +379,8 @@ function bindRaise(){
   pg.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{STEP=+b.dataset.s;if(R.id||Object.keys(dirty).length){dirty.step=true;flush()}SUBMIT_RES=null;render();window.scrollTo(0,0)});
   pg.querySelectorAll('[data-f]').forEach(e=>{const ev=e.tagName==='SELECT'?'change':'input';e.addEventListener(ev,()=>{R[e.dataset.f]=e.value;touch(e.dataset.f);if(e.dataset.f==='department')render()})});
   pg.querySelectorAll('[data-sp]').forEach(e=>e.addEventListener('input',()=>{R.specific=Object.assign({},R.specific,{[e.dataset.sp]:e.value});touch('specific')}));
-  pg.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const n=b.dataset.cat,i=R.categories.indexOf(n);i<0?R.categories.push(n):R.categories.splice(i,1);touch('categories');b.classList.toggle('on');stripe()});
-  pg.querySelectorAll('[data-ppe]').forEach(b=>b.onclick=()=>{const n=b.dataset.ppe,i=R.ppe.indexOf(n);i<0?R.ppe.push(n):R.ppe.splice(i,1);touch('ppe');b.classList.toggle('on')});
+  pg.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const n=b.dataset.cat,i=R.categories.indexOf(n);i<0?R.categories.push(n):R.categories.splice(i,1);touch('categories');b.classList.toggle('on');stripe();const pb=$('ppebox');if(pb){pb.innerHTML=ppeHTML();bindPPE()}});
+  bindPPE();
   pg.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{const c=b.dataset.pt==='contractor';R.specific=Object.assign({},R.specific,{ptype:c?'contractor':'inhouse'});if(!c)R.contractor_company='';touch(['specific','contractor_company']);render()});
   pg.querySelectorAll('[data-w]').forEach(e=>e.addEventListener('input',()=>{R.personnel[+e.dataset.w][e.dataset.wk]=e.value;R.persons_count=R.personnel.length;touch(['personnel','persons_count'])}));
   pg.querySelectorAll('[data-wdel]').forEach(b=>b.onclick=()=>{R.personnel.splice(+b.dataset.wdel,1);R.persons_count=R.personnel.length;touch(['personnel','persons_count']);render()});
@@ -447,11 +471,27 @@ const CATLIB={
   ['Contractor starts the job','Contractor unaware of site hazards and rules','Medium','Site induction, escort or supervisor, tell them the emergency exits','Low']],
   tb:['Site induction for contractor','Who supervises the contractor'],src:[]}
 };
+/* more rows so that every category covers set-up, the main hazards, rescue and clean-up (to be reviewed by Safety) */
+(function(){const A=(c,rows,tb,src)=>{const o=CATLIB[c];o.jsa=o.jsa.concat(rows);(tb||[]).forEach(x=>{if(!o.tb.includes(x))o.tb.push(x)});(src||[]).forEach(x=>{if(!o.src.includes(x))o.src.push(x)})};
+ A('General',[['Lift, carry and move material','Back strain and dropped loads','Medium','Lift with the legs, use a trolley or a second person for heavy items','Low'],['Finish and clean up','Tools and waste left behind, slip and trip','Low','Collect tools, remove waste, check the area before leaving','Low']],['Housekeeping and walkways','Who to call in an emergency']);
+ A('Hot work',[['Gas cylinders and hoses','Leak, flashback or cylinder falls','High','Cylinders upright and chained, flashback arrestors fitted, hoses and regulators checked, keep away from heat','Medium'],['Cutting / welding / grinding','Work near a wet or damp floor or metal surface','Medium','Dry the area, insulated mat, check the earth clamp and cables','Low']],['Gas cylinders and hoses']);
+ A('Electrical',[['Set up the work','Damaged cables, wet floor or faulty tools','Medium','Inspect tools and leads, use an RCD, keep the area dry','Low'],['Open panel / work on circuit','Second person unable to help in an emergency','Medium','Work with a standby person who knows the emergency switch-off and first aid','Low']],['Damaged leads and wet areas']);
+ A('Work at height',[['Climb and work above 1.8 m','Ladder slips or tips','Medium','Firm level base, secured at the top, correct angle, three points of contact','Low'],['Climb and work above 1.8 m','A person is left hanging in the harness after a fall','High','Rescue plan and equipment ready, never work alone, quick way to bring the person down','Medium']],['Rescue after a fall']);
+ A('Confined space',[['Work inside the space','Fire or explosion from flammable vapour or hot work inside','High','No ignition sources, test for flammable gas, fire extinguisher at the entry','Medium'],['Entry into the space','Gas, liquid or power enters from connected lines','High','Isolate, blank and lock all connected lines and power before entry','Medium']],['Entry log and communication'],['Pneumatic','Hydraulic']);
+ A('Excavation',[['Digging','Water or gas collects in the trench','Medium','Check the air if deep, keep water pumped out, safe exit within reach','Low'],['Back-fill and finish','Trench left open, ground unstable','Medium','Barricade open areas, back-fill in layers, remove signs only when safe','Low']],['Water and gas in the trench'],['Electrical']);
+ A('Lifting and rigging',[['Lift and move the load','Damaged slings, hooks or tackle','High','Check test certificates and condition before each lift, reject damaged tackle','Medium'],['Lift and move the load','Wind or poor visibility, people enter the area','Medium','Stop in high wind, keep the exclusion zone clear, use signals','Low']],['Tackle test certificates']);
+ A('LOTO / energy isolation',[['Hand over between shifts','A lock is removed by the wrong person or by mistake','High','Each person fits and removes only their own lock, written handover at shift change','Low'],['Restore the machine','Start-up with people or tools still inside','High','Count people and tools out, remove locks in order, warn everyone before start','Low']],['Shift handover of locks']);
+ A('Guard removal',[['Remove the guard','Loose clothing, hair or tools caught in moving parts','Medium','Tie back hair, no loose clothing or jewellery, keep tools clear','Low'],['Work without the guard','Other workers walk into the open machine','Medium','Barricade and sign, keep others away until the guard is refitted','Low']],['Barricade while the guard is off']);
+ A('Line breaking',[['Open the pipe or hose','Fire from flammable contents or static','High','Remove ignition sources, bond and earth, use non-sparking tools, extinguisher ready','Medium'],['After opening the line','Spill reaches the drain or floor','Medium','Drip tray and absorbent ready, collect and dispose correctly, clean the area','Low']],['Spill control and clean-up']);
+ A('Roof work',[['Walk and work on the roof','Tools and sheets fall on people below','Medium','Barricade the area below, tools secured, no throwing material','Low'],['Climb to the roof','Unsafe access ladder or exit in an emergency','Medium','Fixed or secured ladder, rescue plan, never work alone on the roof','Low']],['Safe access and rescue']);
+ A('Contractor work',[['Contractor starts the job','Unsafe contractor tools, cables or equipment','Medium','Inspect tools and cords before use, remove anything damaged','Low'],['Contractor works','Work outside the permitted area or time','Medium','Show the work area, supervisor stays with the crew, stop if the job changes','Low']],['Permit area and time limit']);
+})();
 /* which checklist items matter for which categories (a hint only - the person still answers every item) */
 const ALWAYS=[1,2,3,4,6,7,10];
-const NEEDS={5:['Work at height','Roof work','Excavation','Confined space'],8:['Hot work'],9:['Hot work'],11:['Electrical','LOTO / energy isolation','Guard removal','Line breaking'],
- 12:['LOTO / energy isolation','Guard removal','Line breaking','Lifting and rigging'],13:['LOTO / energy isolation','Electrical','Guard removal','Line breaking'],
- 14:['LOTO / energy isolation','Guard removal','Line breaking'],15:['Confined space','Hot work','Line breaking','Excavation'],16:['Confined space','Hot work']};
+const NEEDS={5:['Work at height','Roof work','Excavation','Confined space','Lifting and rigging'],8:['Hot work','Electrical','Line breaking','Confined space'],9:['Hot work','Line breaking'],
+ 11:['Electrical','LOTO / energy isolation','Guard removal','Line breaking','Confined space','Excavation'],
+ 12:['LOTO / energy isolation','Guard removal','Line breaking','Lifting and rigging','Confined space'],13:['LOTO / energy isolation','Electrical','Guard removal','Line breaking','Confined space'],
+ 14:['LOTO / energy isolation','Guard removal','Line breaking','Confined space'],15:['Confined space','Hot work','Line breaking','Excavation'],16:['Confined space','Hot work','Line breaking']};
 function needed(i){if(ALWAYS.includes(i))return true;const n=NEEDS[i]||[];return R.categories.some(c=>n.includes(c))}
 function libRows(kind){ // kind 'jsa' | 'src'
   const seen=new Set(),out=[];
@@ -485,6 +525,22 @@ const FITEMS={
 const FORM_TITLE={competency:'Competency of workers',toolbox:'Toolbox talk record',jsa:'Risk assessment (job hazard analysis)',loto:'Lock out / tag out (LOTO)',gas:'Gas test record'};
 const GASLIM={o2:['Oxygen %',19.5,23.5,'19.5 to 23.5'],lel:['Flammable gas % LEL',0,10,'below 10'],h2s:['H2S ppm',0,10,'below 10'],co:['CO ppm',0,25,'below 25']};
 const LVL=['Low','Medium','High'];
+/* tools to inspect for checklist item 6, by work category (to be reviewed by Safety) */
+const TOOLBASE=['Hand tools (spanners, hammers, screwdrivers)'];
+const TOOLREQ={'Hot work':['Welding machine and cables','Electrode holder and earth clamp','Gas cylinders (oxygen, LPG)','Gas hoses, regulators and flashback arrestors','Cutting torch','Grinder and discs','Fire extinguisher'],
+ 'Electrical':['Insulated tools','Voltage tester / multimeter','Insulated gloves and mat','Extension cords and plugs','Earthing / discharge rod'],
+ 'Work at height':['Ladder','Scaffold / working platform','Full body harness and lanyard','Anchor point / lifeline','Tool lanyards'],
+ 'Confined space':['Gas detector','Blower / ventilation fan','24 V hand lamp','Rescue tripod and retrieval line','Communication device'],
+ 'Excavation':['Shovels and picks','Shoring / barricades','Exit ladder'],
+ 'Lifting and rigging':['Crane / hoist','Chain or wire rope sling','Shackles and hooks','Tag lines','Lifting tackle test certificate'],
+ 'LOTO / energy isolation':['Lockout padlocks and tags','Hasps and lock box','Voltage tester (zero energy proof)'],
+ 'Guard removal':['Spanners and Allen keys','Temporary barricade'],
+ 'Line breaking':['Non-sparking tools','Blank flanges / spades','Drain bucket / spill tray','Hoses and clamps'],
+ 'Roof work':['Roof ladder / crawling boards','Safety net','Full body harness and lanyard'],
+ 'Contractor work':['Contractor tools and power cords'],'General':[]};
+function toolList(cats){const o=[];[...TOOLBASE].concat(...(cats||[]).map(c=>TOOLREQ[c]||[])).forEach(n=>{if(!o.includes(n))o.push(n)});return o}
+function toolsTxt(c,cats){c=c||{};const L=toolList(cats),on=(c.tools||[]).filter(n=>L.includes(n)),off=L.filter(n=>!on.includes(n));const oth=(c.tools_other||'').trim();
+ return (on.length?'Inspected: '+on.join('; ')+'. ':'')+(oth?'Other: '+oth+'. ':'')+(off.length?'Not used on this job: '+off.join('; ')+'.':'')}
 function ans(i){return (R.checklist&&R.checklist[i]&&R.checklist[i].ans)||''}
 function setAns(i,a){R.checklist=Object.assign({},R.checklist);R.checklist[i]=Object.assign({},R.checklist[i],{ans:a});touch('checklist')}
 function formDone(k){return !!(R.forms&&R.forms[k]&&R.forms[k].done)}
@@ -493,6 +549,10 @@ function fSummary(){
   for(let i=1;i<=16;i++){const a=ans(i);if(a==='notok')notok++;else if(!a)open++;else if(a==='ok'&&FITEMS[i][2]&&!formDone(FITEMS[i][2]))pend++}
   return {notok,open,pend};
 }
+function toolsHTML(){const c=R.checklist[6]||{},L=toolList(R.categories),on=(c.tools||[]).filter(n=>L.includes(n));
+ return `<div class="tools"><div class="sub" style="margin-bottom:6px"><b>Tools for your work</b>: tick each tool you inspected (${on.length} of ${L.length}). Leave a tool unticked if it is not used on this job.</div>
+ <div class="catgrid ppegrid">${L.map(n=>`<label class="tchk ${on.includes(n)?'on':''}"><input type="checkbox" data-tool="${esc(n)}" ${on.includes(n)?'checked':''}> ${esc(n)}</label>`).join('')}</div>
+ <input class="f" style="margin-top:8px;width:100%" placeholder="Other tools (type here if any)" data-tother value="${esc(c.tools_other||'')}"></div>`}
 function renderF(){
   const s=fSummary();
   let cls='g',txt='ACCEPTABLE',sub='All 16 checks are answered and the forms are complete.';
@@ -504,13 +564,17 @@ function renderF(){
      <div class="ctl"><button class="ibtn" data-info="${i}" title="What to check">i</button>
       ${k&&a==='ok'?`<button class="fbtn ${formDone(k)?'done':''}" data-form="${k}">${formDone(k)?'Form done ✓':'Open form'}</button>`:''}
       <button class="ans ok ${a==='ok'?'on':''}" data-a="${i}" data-v="ok">OK</button><button class="ans nok ${a==='notok'?'on':''}" data-a="${i}" data-v="notok">NOT OK</button><button class="ans na ${a==='na'?'on':''}" data-a="${i}" data-v="na">N.A.</button></div>
-     <div class="note"><input placeholder="Notes (optional)" data-n="${i}" value="${esc(nt)}"></div></div>`}).join('')}</div>`).join('');
+     <div class="note"><input placeholder="Notes (optional)" data-n="${i}" value="${esc(nt)}"></div>${i===6?toolsHTML():''}</div>`}).join('')}</div>`).join('');
   return `${strip}<div class="card"><h2>${ico('usercheck',26)}F. Safety checks <small>answer all 16. Tap <b>i</b> to see what to check, why, and the proof needed</small></h2>${grp}</div>
 <div style="display:flex;justify-content:space-between"><button class="b l" data-s="1">&larr; Back</button><button class="b" data-s="3">Next: Review and send &rarr;</button></div>`;
 }
 function bindF(){
   const pg=$('page');
-  pg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const i=+b.dataset.a;setAns(i,ans(i)===b.dataset.v?'':b.dataset.v);render()});
+  pg.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const i=+b.dataset.a;
+    if(i===6&&b.dataset.v==='ok'&&ans(6)!=='ok'){const c=R.checklist[6]||{},L=toolList(R.categories);if(!(c.tools||[]).some(n=>L.includes(n))&&!(c.tools_other||'').trim()){toast('Tick the tools you inspected, or write them in Other, before marking OK.');return}}
+    setAns(i,ans(i)===b.dataset.v?'':b.dataset.v);render()});
+  pg.querySelectorAll('[data-tool]').forEach(e=>e.onchange=()=>{const c=Object.assign({},R.checklist[6]),a=(c.tools||[]).slice(),n=e.dataset.tool,k=a.indexOf(n);k<0?a.push(n):a.splice(k,1);c.tools=a;R.checklist=Object.assign({},R.checklist);R.checklist[6]=c;touch('checklist');render()});
+  pg.querySelectorAll('[data-tother]').forEach(e=>e.addEventListener('input',()=>{R.checklist=Object.assign({},R.checklist);R.checklist[6]=Object.assign({},R.checklist[6],{tools_other:e.value});touch('checklist')}));
   pg.querySelectorAll('[data-n]').forEach(e=>e.addEventListener('input',()=>{const i=+e.dataset.n;R.checklist=Object.assign({},R.checklist);R.checklist[i]=Object.assign({},R.checklist[i],{note:e.value});touch('checklist')}));
   pg.querySelectorAll('[data-info]').forEach(b=>b.onclick=()=>{const i=+b.dataset.info,f=FITEMS[i];openPanel(ico(f[1],30),i+'. '+f[0],`<div class="dt"><h4>What to check</h4><p>${esc(f[3])}</p><h4>Why it matters</h4><p>${esc(f[4])}</p><h4>Proof needed</h4><p>${esc(f[5])}</p></div>`,`<span></span><button class="b" id="pok">Close</button>`);$('pok').onclick=closePanel});
   pg.querySelectorAll('[data-form]').forEach(b=>b.onclick=()=>openForm(b.dataset.form));
@@ -663,7 +727,7 @@ function renderDetail(){
   const hodTxt=p.hod_at?`<span class="a">Approved ${fmtDT(p.hod_at)}</span>`:(p.status==='pending_hod'?'<span class="w">Waiting</span>':p.status==='denied'&&!p.mgr_at&&p.denied_by?'<span class="x">Denied</span>':p.override_by?'<span class="w">Approved for HOD by Manager</span>':!g.hod?'<span class="w">No HOD set - goes to Manager</span>':'-');
   const mgrTxt=p.mgr_at?`<span class="a">Approved ${fmtDT(p.mgr_at)}</span>`:(p.status==='pending_manager'?'<span class="w">Waiting</span>':p.status==='denied'?'<span class="x">Denied</span>':'<span class="w">Waiting</span>');
   const row=(a,b)=>`<div>${a}</div><div>${b||'-'}</div>`;
-  const clist=Object.keys(FITEMS).map(i=>{const a=(p.checklist||{})[i]||{},k=FITEMS[i][2];const lab=a.ans==='ok'?'OK':a.ans==='na'?'N.A.':a.ans==='notok'?'NOT OK':'-';return `<tr><td>${i}</td><td>${esc(FITEMS[i][0])}</td><td><b>${lab}</b></td><td>${k&&a.ans==='ok'?((p.forms||{})[k]&&p.forms[k].done?'Form done':'Form missing'):''}</td><td>${esc(a.note||'')}</td></tr>`}).join('');
+  const clist=Object.keys(FITEMS).map(i=>{const a=(p.checklist||{})[i]||{},k=FITEMS[i][2];const lab=a.ans==='ok'?'OK':a.ans==='na'?'N.A.':a.ans==='notok'?'NOT OK':'-';return `<tr><td>${i}</td><td>${esc(FITEMS[i][0])}</td><td><b>${lab}</b></td><td>${k&&a.ans==='ok'?((p.forms||{})[k]&&p.forms[k].done?'Form done':'Form missing'):''}</td><td>${esc(a.note||'')}${i==6?'<div class="mut">'+esc(toolsTxt(a,p.categories))+'</div>':''}</td></tr>`}).join('');
   const workers=(p.personnel||[]).map(w=>esc(w.name)).filter(Boolean).join(', ');
   let acts='';
   const btn=(id,t,cls)=>`<button class="b ${cls||''}" id="${id}">${t}</button>`;
@@ -783,7 +847,7 @@ function pdfHTML(g){
   // ---- page 2
   const s=fSummary2(cl,fm);
   const chk=FGROUPS.map(([gn,ids],gi)=>`<tr class="gh"><td colspan="5">${gi+1}. ${gn.toUpperCase()}</td></tr>`+ids.map(i=>{const f=FITEMS[i],a=(cl[i]||{}).ans,k=f[2],pgn=k&&att.includes(k)?` (FORM p.${3+att.indexOf(k)})`:'';
-     return `<tr><td class="it">${ico(f[1],15,'margin-right:6px;vertical-align:middle')}${i}. ${esc(f[0])}${pgn}</td><td class="c ${a==='ok'?'g':''}">${a==='ok'?'&#10003;':''}</td><td class="c ${a==='notok'?'r':''}">${a==='notok'?'&#10007;':''}</td><td class="c ${a==='na'?'n':''}">${a==='na'?'N.A.':''}</td><td>${esc((cl[i]||{}).note||'')}</td></tr>`}).join('')).join('');
+     return `<tr><td class="it">${ico(f[1],15,'margin-right:6px;vertical-align:middle')}${i}. ${esc(f[0])}${pgn}</td><td class="c ${a==='ok'?'g':''}">${a==='ok'?'&#10003;':''}</td><td class="c ${a==='notok'?'r':''}">${a==='notok'?'&#10007;':''}</td><td class="c ${a==='na'?'n':''}">${a==='na'?'N.A.':''}</td><td>${esc((cl[i]||{}).note||'')}${i==6?'<div class="mu" style="font-size:9px">'+esc(toolsTxt(cl[6],p.categories))+'</div>':''}</td></tr>`}).join('')).join('');
   const oc=p.close_outcome,cd=p.close_data||{};
   const closure=sec('G. CLOSURE',`<table class="kv"><tr><th>Outcome</th><td>${[['closed','Closed'],['suspended','Suspended'],['cancelled','Cancelled'],['auto_closed','Auto-closed (expired)']].map(([v,l])=>`${box(oc===v||(v==='closed'&&oc==='closed_after_expiry'))} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${oc?` <span class="mu">on ${D(p.closed_at)} by ${esc(p.closed_by||'system')}</span>`:''}</td></tr>
    <tr><th>Closure checks</th><td>${[['work_completed','Work completed'],['area_safe','Area clean and safe'],['locks_removed','Locks and tags removed'],['tools_removed','Tools removed']].map(([k,l])=>`${box(cd[k])} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${cd.remarks?'<br>Remarks: '+esc(cd.remarks):''}</td></tr>
