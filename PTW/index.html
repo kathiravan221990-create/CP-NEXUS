@@ -59,6 +59,7 @@ textarea.f{width:100%;min-height:64px;resize:vertical}
 .f.bad{border-color:#ff6b6b;box-shadow:0 0 0 2px rgba(255,107,107,.45)}
 .chip{display:inline-flex;align-items:center;padding:4px 12px;border-radius:14px;border:1px solid var(--gold);color:var(--gold2);font-weight:600;font-size:12.5px;margin:0 6px 6px 0;cursor:pointer;user-select:none;background:transparent;font-family:inherit}
 .chip.on{background:var(--gold);color:#000}
+.catgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}.catgrid .chip{margin:0;justify-content:flex-start;padding:7px 12px;border-radius:12px}@media(max-width:560px){.catgrid{grid-template-columns:repeat(2,1fr)}}
 .chip i.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(0,0,0,.35);display:inline-block;margin-right:6px}
 .b{background:var(--gold);color:#000;padding:8px 15px;border-radius:7px;font-size:13px;font-weight:700;border:0;cursor:pointer;font-family:inherit}
 .b:disabled{opacity:.55;cursor:not-allowed}
@@ -307,7 +308,8 @@ function renderRaise(){
  <div style="margin-top:10px"><label>Reason and scope of work<textarea class="f" data-f="reason" placeholder="What work, where, and why">${esc(R.reason)}</textarea></label></div>
 </div>
 <div class="card"><h2>${ico('warn',26)}B. Work category <small>tick all that apply - the permit shows a stripe in each colour</small></h2>
- ${CATS.map(([n,c,i])=>`<button type="button" class="chip ${R.categories.includes(n)?'on':''}" data-cat="${esc(n)}"><i class="dot" style="background:${c}"></i>${ico(i,20,'flex:none;margin-right:6px')}${esc(n)}</button>`).join('')}
+ <div class="catgrid">${CATS.map(([n,c,i])=>`<button type="button" class="chip ${R.categories.includes(n)?'on':''}" data-cat="${esc(n)}"><i class="dot" style="background:${c}"></i>${ico(i,20,'flex:none;margin-right:6px')}${esc(n)}</button>`).join('')}
+</div>
 </div>
 <div class="two">
 <div class="card"><h2>${ico('users',26)}C. Personnel</h2>
