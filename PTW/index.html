@@ -91,6 +91,7 @@ td{background:var(--cell);padding:7px 10px;border-bottom:1px solid #e3d08a;verti
 tr:nth-child(even) td{background:var(--cell2)}
 td input.f{min-width:0;width:100%}
 .mut{color:#aebce0;font-size:12px}
+td .mut{color:#4a3d00}
 .two{display:flex;gap:14px;flex-wrap:wrap}.two>.card{flex:1;min-width:380px}
 .sum{display:grid;grid-template-columns:200px 1fr;gap:0;color:#000}
 .sum div{padding:7px 12px;background:var(--cell);border-bottom:1px solid #e3d08a}.sum div:nth-child(4n+3),.sum div:nth-child(4n+4){background:var(--cell2)}
@@ -280,7 +281,7 @@ window.addEventListener('pagehide',()=>{if(Object.keys(dirty).length)flush(true)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&Object.keys(dirty).length)flush(true)});
 
 /* ================= navigation ================= */
-const NAV=[['reports','Dashboard','gauge'],['raise','Raise permit','general'],['drafts','My drafts','usercheck'],['approvals','Approvals','aid'],['status','Permit Status','cone'],['active','Active permits','helmet'],['history','History','shield']];
+const NAV=[['reports','Dashboard','gauge'],['raise','Raise permit','general'],['drafts','My drafts','usercheck'],['approvals','Approvals','aid'],['status','Permit Status','cone'],['active','Active permits','helmet'],['history','History','shield'],['sample','Sample permit','general']];
 function refreshNav(){
   const h=NAV.map(([k,t,i])=>`<button data-k="${k}" class="${PAGE===k?'on':''}">${ico(i,20)}${t}${k==='drafts'&&DRAFTS.length?`<span class="cnt">${DRAFTS.length}</span>`:''}${k==='approvals'&&APPR_N?`<span class="cnt">${APPR_N}</span>`:''}</button>`).join('');
   $('nav').innerHTML='<div class="hd">'+ico('general',22,'margin-right:9px;flex:none')+'Permit to Work</div>'+h;
@@ -302,7 +303,7 @@ function stripe(){
 /* ================= render ================= */
 function render(){
   stripe();
-  const crumbs={raise:'Raise permit',drafts:'My drafts',approvals:'Approvals',status:'Permit Status',active:'Active permits',history:'History',reports:'Dashboard'};
+  const crumbs={raise:'Raise permit',drafts:'My drafts',approvals:'Approvals',status:'Permit Status',active:'Active permits',history:'History',reports:'Dashboard',sample:'Sample permit'};
   $('crumb').textContent='Permit to Work › '+crumbs[PAGE];
   if(PAGE!=='raise') setSaved('');
   else if(savedAt&&R.id) setSaved('Draft saved at '+fmtTime(savedAt));
@@ -310,6 +311,7 @@ function render(){
   if(PAGE==='raise') p.innerHTML=renderRaise();
   else if(PAGE==='drafts') p.innerHTML=renderDrafts();
   else if(['approvals','status','active','history'].includes(PAGE)){ if(DETAIL&&DD){p.innerHTML=renderDetail();bindDetail()}else{ if(DETAIL&&!DD)DETAIL=null; p.innerHTML='<div class="card"><div class="empty">Loading…</div></div>'; loadList(PAGE)} }
+  else if(PAGE==='sample'){DD=samplePermit();DETAIL='sample';DETAIL_FROM='active';p.innerHTML=renderDetail();bindDetail()}
   else if(PAGE==='reports'){p.innerHTML='<div class="card"><div class="empty">Loading…</div></div>';loadReports()}
   else p.innerHTML=`<div class="card"><h2>${crumbs[PAGE]}</h2></div>`;
   if(PAGE==='raise') bindRaise(); if(PAGE==='drafts') bindDrafts();
@@ -373,7 +375,7 @@ function renderRaise(){
  ${row('Work category',R.categories.map(n=>{const c=CATS.find(x=>x[0]===n);return '<span class="stripe-chip" style="background:'+(c?c[1]:'#999')+'"></span>'+esc(n)}).join(', '))}
  ${row('Persons on job',R.personnel.length?String(R.personnel.length)+' ('+esc(R.personnel.map(w=>w.name).filter(Boolean).join(', '))+')':'')}
  ${row('PPE',esc(R.ppe.join(', ')))}
- ${row('Safety checks',(()=>{const s=fSummary();return s.notok?'<span style="color:#a4161a">'+s.notok+' NOT OK - STOP WORK</span>':(s.open||s.pend)?'<span style="color:#8a5200">ACTION REQUIRED ('+s.open+' unanswered, '+s.pend+' forms pending)</span>':'<span style="color:#0b6b3a">ACCEPTABLE - 16 of 16 answered, forms complete</span>'})())}
+ ${row('Safety checks',(()=>{const s=fSummary();return s.notok?'<span style="color:#a4161a">'+s.notok+' answered NO - STOP WORK</span>':(s.open||s.pend)?'<span style="color:#8a5200">ACTION REQUIRED ('+s.open+' unanswered)</span>':'<span style="color:#0b6b3a">ACCEPTABLE - 16 of 16 answered</span>'})())}
 </div></div>
 <div style="display:flex;justify-content:space-between"><button class="b l" data-s="2">&larr; Back</button><button class="b" id="send">Send for approval</button></div>`;
   }
@@ -383,13 +385,13 @@ function roleName(m){return ({administrator:'Administrator',manager:'Manager',en
 
 
 /* ---- show what is missing: red marks, and links that jump to the field ---- */
-const FORMITEM={competency:1,toolbox:2,jsa:7,loto:13,gas:15};
+const FORMITEM={};
 function liveMissing(){
   const m={};
   if(!(R.department||'').trim())m.department=1;if(!(R.location||'').trim())m.location=1;if((R.reason||'').trim().length<5)m.reason=1;if(!(R.contact||'').trim())m.contact=1;
   if(!(R.categories||[]).length)m.categories=1;if(!(R.personnel||[]).some(w=>(w.name||'').trim()))m.personnel=1;
   const items={};
-  for(let i=1;i<=16;i++){const a=ans(i);if(!a)items[i]='Answer this check';else if(a==='notok')items[i]='NOT OK - correct it'}
+  for(let i=1;i<=16;i++){const a=ans(i);if(!a)items[i]='Answer this check';else if(a==='notok')items[i]='NO - correct it'}
   Object.keys(FORMITEM).forEach(k=>{const i=FORMITEM[k];if(ans(i)!=='na'&&!formDone(k)&&!items[i])items[i]='Complete the form'});
   const j=(R.forms||{}).jsa;if(j&&j.max_residual==='High'&&!(j.manager_note||'').trim()&&!items[7])items[7]='Manager note needed';
   return {m,items};
@@ -556,22 +558,22 @@ function tbExtra(){const o=[];R.categories.forEach(c=>(CATLIB[c]?CATLIB[c].tb:[]
 const FGROUPS=[
  ['People and PPE',[1,2,3,4]],['Site and tools',[5,6,7,8]],['Hazard control',[9,10,11,12]],['Isolation and air',[13,14,15,16]]];
 const FITEMS={
- 1:['Competent and authorised','usercheck','competency','Every worker holds the skill or licence for this job (welder, electrician, rigger and so on) and the supervisor has authorised them.','Untrained people are the main cause of injuries on maintenance jobs.','Competency form: names, certificate numbers and validity.'],
- 2:['Toolbox talk','users','toolbox','The whole crew was briefed on the job, the hazards, the controls and the emergency steps before starting.','Workers can only follow controls they have heard and understood.','Toolbox talk form: who briefed, topics, attendees.'],
- 3:['PPE provided','helmet',null,'The PPE ticked in section D is issued, in good condition and being worn.','PPE is the last barrier when other controls fail.','Supervisor confirms at the work site. No form.'],
- 4:['Barricade and signs','cone',null,'The area is barricaded, warning boards are up, and people cannot walk in. Floor below is covered or closed for overhead work.','Protects other people who are not part of the job.','Supervisor confirms at the work site. No form.'],
- 5:['Safe access','ladder',null,'Ladder, scaffold or platform is sound and secured, with safe entry and exit and clear walkways.','Falls and trips are common and serious.','Supervisor confirms at the work site. No form.'],
- 6:['Tools inspected','wrench',null,'Tools, cables, hoses, cylinders and lifting tackle are checked and in good condition. No damaged cords or leaking hoses.','A faulty tool fails exactly when it is loaded or live.','Supervisor confirms at the work site. No form.'],
- 7:['Risk assessment','warn','jsa','Job steps, hazards, risk rating and controls are written down, and the risk left after controls is acceptable.','Writing the job step by step finds hazards that were not obvious.','Risk assessment form. A High risk left over needs a note from the Manager.'],
- 8:['Fire extinguisher / watch','ext',null,'The right extinguisher is at the spot. For hot work a fire watcher is assigned and stays after the work ends.','Sparks and hot metal can start a fire minutes later.','Supervisor confirms at the work site. No form.'],
- 9:['Combustibles removed','hot',null,'Oil, paper, cartons and flammable liquids are moved away or covered so sparks cannot reach them.','Most hot work fires start in material nobody moved.','Supervisor confirms at the work site. No form.'],
- 10:['Emergency and rescue','aid',null,'Crew knows the nearest exit, first-aid box, emergency contacts and the rescue plan. A standby person is ready where the job needs one.','The first minutes decide the outcome of an accident.','Supervisor confirms at the work site. No form.'],
- 11:['Electrical isolation','bolt',null,'Power to the work equipment is switched off and proved dead before work starts. Feed points are identified.','Live parts cause shock and burns even at normal voltage.','Supervisor and electrician confirm at the panel. No form.'],
- 12:['Mechanical / stored energy','gear',null,'Springs, pressure, hydraulics, air, gravity loads and rotating parts are released or blocked.','Stored energy moves or discharges without warning.','Supervisor confirms at the machine. No form.'],
- 13:['LOTO applied','lock','loto','Every energy source is locked and tagged by the person doing the job, and a start attempt has proved the machine cannot run.','A lock and tag keeps others from restarting the machine while people are inside it.','LOTO form: sources, lock and tag numbers, verification.'],
- 14:['Machine stopped','stop',null,'The machine has fully stopped, nothing is still moving, and the operator knows it is under permit.','Parts keep moving after the power is cut.','Supervisor confirms at the machine. No form.'],
- 15:['Atmospheric testing','gauge','gas','Air is tested for oxygen, flammable gas and toxic gas before entry or hot work, and retested as the job continues.','Bad air gives no warning and can kill within minutes.','Gas test form: readings, instrument and tester.'],
- 16:['Ventilation and lighting','fan',null,'There is enough fresh air and enough light. Low-voltage lights are used where it is wet or confined.','Poor air and poor light cause accidents and hide hazards.','Supervisor confirms at the work site. No form.']};
+ 1:['Competent and authorised','usercheck',null,'Every worker holds the skill or licence for this job (welder, electrician, rigger and so on) and the supervisor has authorised them.','Untrained people are the main cause of injuries on maintenance jobs.','Supervisor confirms at the work site.'],
+ 2:['Toolbox talk','users',null,'The whole crew was briefed on the job, the hazards, the controls and the emergency steps before starting.','Workers can only follow controls they have heard and understood.','Supervisor confirms at the work site.'],
+ 3:['PPE provided','helmet',null,'The PPE ticked in section D is issued, in good condition and being worn.','PPE is the last barrier when other controls fail.','Supervisor confirms at the work site.'],
+ 4:['Barricade and signs','cone',null,'The area is barricaded, warning boards are up, and people cannot walk in. Floor below is covered or closed for overhead work.','Protects other people who are not part of the job.','Supervisor confirms at the work site.'],
+ 5:['Safe access','ladder',null,'Ladder, scaffold or platform is sound and secured, with safe entry and exit and clear walkways.','Falls and trips are common and serious.','Supervisor confirms at the work site.'],
+ 6:['Tools inspected','wrench',null,'Tools, cables, hoses, cylinders and lifting tackle are checked and in good condition. No damaged cords or leaking hoses.','A faulty tool fails exactly when it is loaded or live.','Supervisor confirms at the work site.'],
+ 7:['Risk assessment','warn',null,'Job steps, hazards, risk rating and controls are written down, and the risk left after controls is acceptable.','Writing the job step by step finds hazards that were not obvious.','Supervisor confirms at the work site.'],
+ 8:['Fire extinguisher / watch','ext',null,'The right extinguisher is at the spot. For hot work a fire watcher is assigned and stays after the work ends.','Sparks and hot metal can start a fire minutes later.','Supervisor confirms at the work site.'],
+ 9:['Combustibles removed','hot',null,'Oil, paper, cartons and flammable liquids are moved away or covered so sparks cannot reach them.','Most hot work fires start in material nobody moved.','Supervisor confirms at the work site.'],
+ 10:['Emergency and rescue','aid',null,'Crew knows the nearest exit, first-aid box, emergency contacts and the rescue plan. A standby person is ready where the job needs one.','The first minutes decide the outcome of an accident.','Supervisor confirms at the work site.'],
+ 11:['Electrical isolation','bolt',null,'Power to the work equipment is switched off and proved dead before work starts. Feed points are identified.','Live parts cause shock and burns even at normal voltage.','Supervisor and electrician confirm at the panel.'],
+ 12:['Mechanical / stored energy','gear',null,'Springs, pressure, hydraulics, air, gravity loads and rotating parts are released or blocked.','Stored energy moves or discharges without warning.','Supervisor confirms at the machine.'],
+ 13:['LOTO applied','lock',null,'Every energy source is locked and tagged by the person doing the job, and a start attempt has proved the machine cannot run.','A lock and tag keeps others from restarting the machine while people are inside it.','Supervisor confirms at the work site.'],
+ 14:['Machine stopped','stop',null,'The machine has fully stopped, nothing is still moving, and the operator knows it is under permit.','Parts keep moving after the power is cut.','Supervisor confirms at the machine.'],
+ 15:['Atmospheric testing','gauge',null,'Air is tested for oxygen, flammable gas and toxic gas before entry or hot work, and retested as the job continues.','Bad air gives no warning and can kill within minutes.','Supervisor confirms at the work site.'],
+ 16:['Ventilation and lighting','fan',null,'There is enough fresh air and enough light. Low-voltage lights are used where it is wet or confined.','Poor air and poor light cause accidents and hide hazards.','Supervisor confirms at the work site.']};
 const FORM_TITLE={competency:'Competency of workers',toolbox:'Toolbox talk record',jsa:'Risk assessment (job hazard analysis)',loto:'Lock out / tag out (LOTO)',gas:'Gas test record'};
 const GASLIM={o2:['Oxygen %',19.5,23.5,'19.5 to 23.5'],lel:['Flammable gas % LEL',0,10,'below 10'],h2s:['H2S ppm',0,10,'below 10'],co:['CO ppm',0,25,'below 25']};
 const LVL=['Low','Medium','High'];
@@ -605,15 +607,15 @@ function toolsHTML(){const c=R.checklist[6]||{},L=toolList(R.categories),on=(c.t
  <input class="f" style="margin-top:8px;width:100%" placeholder="Other tools (type here if any)" data-tother value="${esc(c.tools_other||'')}"></div>`}
 function renderF(){
   const s=fSummary();
-  let cls='g',txt='ACCEPTABLE',sub='All 16 checks are answered and the forms are complete.';
-  if(s.notok){cls='r';txt='STOP WORK';sub=s.notok+' check(s) marked NOT OK. Correct them before the permit can be sent.'}
+  let cls='g',txt='ACCEPTABLE',sub='All 16 checks are answered.';
+  if(s.notok){cls='r';txt='STOP WORK';sub=s.notok+' check(s) answered NO. Change them to YES or NA before the permit can be sent.'}
   else if(s.open||s.pend){cls='a';txt='ACTION REQUIRED';sub=(s.open?s.open+' check(s) not answered. ':'')+(s.pend?s.pend+' form(s) not completed.':'')}
   const strip=`<div class="res ${cls}">${ico(cls==='r'?'stop':cls==='a'?'warn':'aid',30)}<div>${txt}<br><small>${sub}</small></div></div>`;
   const grp=FGROUPS.map(([g,ids],gi)=>`<div class="grp"><h3>${String.fromCharCode(65+gi)}. ${g}</h3>${ids.map(i=>{const f=FITEMS[i],a=ans(i),k=f[2];const nt=(R.checklist[i]&&R.checklist[i].note)||'';
-    return `<div class="fi">${ico(f[1],30)}<div><div class="nm">${i}. ${f[0]}</div>${k?`<div class="sub">Needs the ${FORM_TITLE[k].toLowerCase()} form</div>`:''}${R.categories.length?(needed(i)?'<div class="sub" style="color:#0b6b3a;font-weight:700">Needed for your work</div>':'<div class="sub">Not usually needed for the work you chose. Mark N.A. if it does not apply.</div>'):''}</div>
+    return `<div class="fi">${ico(f[1],30)}<div><div class="nm">${i}. ${f[0]}</div>${k?`<div class="sub">Needs the ${FORM_TITLE[k].toLowerCase()} form</div>`:''}${R.categories.length?(needed(i)?'<div class="sub" style="color:#0b6b3a;font-weight:700">Needed for your work</div>':'<div class="sub">Not usually needed for the work you chose. Mark NA if it does not apply.</div>'):''}</div>
      <div class="ctl"><button class="ibtn" data-info="${i}" title="What to check">i</button>
       ${k&&a==='ok'?`<button class="fbtn ${formDone(k)?'done':''}" data-form="${k}">${formDone(k)?'Form done ✓':'Open form'}</button>`:''}
-      <button class="ans ok ${a==='ok'?'on':''}" data-a="${i}" data-v="ok">OK</button><button class="ans nok ${a==='notok'?'on':''}" data-a="${i}" data-v="notok">NOT OK</button><button class="ans na ${a==='na'?'on':''}" data-a="${i}" data-v="na">N.A.</button></div>
+      <button class="ans ok ${a==='ok'?'on':''}" data-a="${i}" data-v="ok">YES</button><button class="ans nok ${a==='notok'?'on':''}" data-a="${i}" data-v="notok">NO</button><button class="ans na ${a==='na'?'on':''}" data-a="${i}" data-v="na">NA</button></div>
      <div class="note"><input placeholder="Notes (optional)" data-n="${i}" value="${esc(nt)}"></div>${i===6?toolsHTML():''}</div>`}).join('')}</div>`).join('');
   return `${strip}<div class="card"><h2>${ico('usercheck',26)}F. Safety checks <small>answer all 16. Tap <b>i</b> to see what to check, why, and the proof needed</small></h2>${grp}</div>
 <div style="display:flex;justify-content:space-between"><button class="b l" data-s="1">&larr; Back</button><button class="b" data-s="3">Next: Review and send &rarr;</button></div>`;
@@ -710,6 +712,18 @@ async function loadList(page){
     p.querySelectorAll('[data-pid]').forEach(tr=>tr.onclick=()=>openDetail(tr.dataset.pid));
   }catch(e){if(PAGE===page)p.innerHTML='<div class="card"><div class="msg err">Could not load: '+esc(e.message)+'</div></div>'}
 }
+/* ---- Sample permit: filled example for training, never saved ---- */
+function samplePermit(){
+  const ago=h=>new Date(Date.now()-h*3600000).toISOString(), ahead=h=>new Date(Date.now()+h*3600000).toISOString();
+  const ck={};for(let i=1;i<=16;i++)ck[i]={ans:'ok'};ck[6]={ans:'ok',tools:['Hand tools (spanners, hammers, screwdrivers)','Welding machine and cables','Electrode holder and earth clamp','Grinder and discs','Fire extinguisher'],tools_other:'Torque wrench'};ck[11]={ans:'na'};
+  return {ok:true,hod:'Thirumal',events:[],me:ME,
+   permit:{id:'sample',permit_no:'SAMPLE-0001',status:'active',department:'Machine Maintenance Team',dept_role:'maintenance',location:'Slitter 2',equipment_id:'SL-02',
+    reason:'Replace cutter shaft bearing and weld guard bracket. Machine isolated and locked.',categories:['Hot work','LOTO / energy isolation','Guard removal'],ppe:['Helmet','Safety shoes','Gloves','Welding shield','Goggles','Ear plug'],
+    personnel:[{name:'Ravi K'},{name:'Selvam P'},{name:'Anand S'}],created_by:'ravi',created_by_name:'Ravi K',contact:'98765 43210',emp_id:'E101',
+    specific:{supervisor:'R. Murugan',supervisor_contact:'98400 11223',ptype:'inhouse'},checklist:ck,forms:{},
+    submitted_at:ago(3.5),hod_name:'Thirumal',hod_at:ago(3.3),mgr_name:'Nagarajan',mgr_at:ago(3.1),started_at:ago(3.1),valid_until:ahead(2.9)},
+   extensions:[{id:'sx1',seq:1,hours:2,status:'pending_manager',reason:'Welding not finished',requested_by:'ravi',requested_by_name:'Ravi K',hod_name:'Thirumal',hod_at:ago(0.1)}]};
+}
 let DETAIL_FROM='';
 async function openDetail(id){
   DETAIL=id;DETAIL_FROM=PAGE;
@@ -770,14 +784,14 @@ function flowHTML(g){
   return `<div class="card"><h2>${ico('shield',26)}Approval flow <small>${esc(p.permit_no||'')} &middot; where this permit is now</small></h2>${out}</div>`;
 }
 function renderDetail(){
-  const g=DD,p=g.permit,ex=g.extensions||[],ev=g.events||[],r=myRoles(p),sp=p.specific||{};
+  const g=DD,p=g.permit,ex=g.extensions||[],ev=g.events||[],SMP=p.id==='sample',r=SMP?{hod:false,mgr:false,mine:false}:myRoles(p),sp=p.specific||{};
   const pend=ex.find(e=>['pending_hod','pending_manager'].includes(e.status));
   const cols=[...new Set((p.categories||[]).map(n=>(CATS.find(c=>c[0]===n)||[])[1]).filter(Boolean))];
   $('stripe').innerHTML=cols.map(c=>`<i style="background:${c}"></i>`).join('');
   const hodTxt=p.hod_at?`<span class="a">Approved ${fmtDT(p.hod_at)}</span>`:(p.status==='pending_hod'?'<span class="w">Waiting</span>':p.status==='denied'&&!p.mgr_at&&p.denied_by?'<span class="x">Denied</span>':p.override_by?'<span class="w">Approved for HOD by Manager</span>':!g.hod?'<span class="w">No HOD set - goes to Manager</span>':'-');
   const mgrTxt=p.mgr_at?`<span class="a">Approved ${fmtDT(p.mgr_at)}</span>`:(p.status==='pending_manager'?'<span class="w">Waiting</span>':p.status==='denied'?'<span class="x">Denied</span>':'<span class="w">Waiting</span>');
   const row=(a,b)=>`<div>${a}</div><div>${b||'-'}</div>`;
-  const clist=Object.keys(FITEMS).map(i=>{const a=(p.checklist||{})[i]||{},k=FITEMS[i][2];const lab=a.ans==='ok'?'OK':a.ans==='na'?'N.A.':a.ans==='notok'?'NOT OK':'-';return `<tr><td>${i}</td><td>${esc(FITEMS[i][0])}</td><td><b>${lab}</b></td><td>${k&&a.ans==='ok'?((p.forms||{})[k]&&p.forms[k].done?'Form done':'Form missing'):''}</td><td>${esc(a.note||'')}${i==6?'<div class="mut">'+esc(toolsTxt(a,p.categories))+'</div>':''}</td></tr>`}).join('');
+  const clist=Object.keys(FITEMS).map(i=>{const a=(p.checklist||{})[i]||{},k=FITEMS[i][2];const lab=a.ans==='ok'?'YES':a.ans==='na'?'NA':a.ans==='notok'?'NO':'-';return `<tr><td>${i}</td><td>${esc(FITEMS[i][0])}</td><td><b>${lab}</b></td><td>${k&&a.ans==='ok'?((p.forms||{})[k]&&p.forms[k].done?'Form done':'Form missing'):''}</td><td>${esc(a.note||'')}${i==6?'<div class="mut">'+esc(toolsTxt(a,p.categories))+'</div>':''}</td></tr>`}).join('');
   const workers=(p.personnel||[]).map(w=>esc(w.name)).filter(Boolean).join(', ');
   let acts='';
   const btn=(id,t,cls)=>`<button class="b ${cls||''}" id="${id}">${t}</button>`;
@@ -800,7 +814,8 @@ function renderDetail(){
   }
   const exDone=ex.filter(e=>e.status==='approved').reduce((s,e)=>s+e.hours,0);
   if(DETAIL_FROM==='status')return `<div style="margin-bottom:10px"><button class="b l" id="back">&larr; Back to list</button></div>${flowHTML(g)}`;
-  return `<div style="margin-bottom:10px"><button class="b l" id="back">&larr; Back to list</button></div>
+  const smpBanner=SMP?'<div class="msg" style="background:#fff5c9;color:#5a4300;border:1px solid var(--gold)"><b>SAMPLE PERMIT.</b> This is an example filled in for training. It is not saved and no one is notified. You can open Print / Save PDF to see the printed record.</div>':'';
+  return `<div style="margin-bottom:10px"><button class="b l" id="back">&larr; Back to list</button></div>${smpBanner}
  <div class="card"><h2>${ico('general',28)}Permit ${esc(p.permit_no||'')} ${stChip(p.status)} <small>${p.status==='active'?`<span class="left ${new Date(p.valid_until)-Date.now()<1800000?'warn':''}" id="leftt">${leftTxt(p.valid_until)}</span>`:''}</small></h2>
  <div class="sum">${row('Department',esc(p.department))}${row('Location / machine',esc(p.location)+(p.equipment_id?' ('+esc(p.equipment_id)+')':''))}${row('Reason and scope',esc(p.reason))}
  ${row('Work category',(p.categories||[]).map(n=>{const c=CATS.find(x=>x[0]===n);return '<span class="stripe-chip" style="background:'+(c?c[1]:'#999')+'"></span>'+esc(n)}).join(', '))}${row('PPE',esc((p.ppe||[]).join(', ')))}
@@ -834,7 +849,7 @@ async function act(fn,okmsg){
 function bindDetail(){
   const g=DD,p=g.permit,id=p.id,pend=(g.extensions||[]).find(e=>['pending_hod','pending_manager'].includes(e.status));
   const on=(i,f)=>{const e=$(i);if(e)e.onclick=f};
-  on('back',()=>{DETAIL=null;DD=null;render()});
+  on('back',()=>{if(p.id==='sample'){go('reports');return}DETAIL=null;DD=null;render()});
   on('a-pdf',()=>openPDF(DD));
   on('a-ap',()=>ask('Approve this permit?',(p.status==='pending_manager'?'The permit becomes active and the 6 hour time starts now.':'It goes to the Manager next.'),'Approve',()=>act(()=>rpc('ptw_decide',{p_id:id,p_action:'approve'}),'Approved.')));
   on('a-ov',()=>askReason('Approve for the HOD','Why are you approving for the HOD?','Approve for HOD',v=>act(()=>rpc('ptw_decide',{p_id:id,p_action:'override',p_reason:v}),'Approved for the HOD. The permit is active.')));
@@ -852,7 +867,7 @@ function bindDetail(){
 function startTick(){clearInterval(TICK);TICK=setInterval(async()=>{
   const e=$('leftt');if(e&&DD)e.textContent=leftTxt(DD.permit.valid_until);
   if(document.hidden)return;
-  if(DETAIL){try{const x=await rpc('ptw_get',{p_id:DETAIL});if(x&&x.ok&&JSON.stringify(x.permit)+JSON.stringify(x.extensions)!==JSON.stringify(DD.permit)+JSON.stringify(DD.extensions)&&!$('modal').style.display.includes('flex')){DD=x;render()}}catch(x){}}
+  if(DETAIL&&DETAIL!=='sample'){try{const x=await rpc('ptw_get',{p_id:DETAIL});if(x&&x.ok&&JSON.stringify(x.permit)+JSON.stringify(x.extensions)!==JSON.stringify(DD.permit)+JSON.stringify(DD.extensions)&&!$('modal').style.display.includes('flex')){DD=x;render()}}catch(x){}}
   else if(['approvals','status','active','history'].includes(PAGE)&&!$('modal').style.display.includes('flex'))loadList(PAGE);
   refreshApprCount();
 },30000)}
@@ -873,17 +888,19 @@ function pdfHTML(g){
   const kv=(rows)=>`<table class="kv">${rows.map(r=>`<tr>${r.map((c,i)=>i%2===0?`<th>${c}</th>`:`<td>${c||''}</td>`).join('')}</tr>`).join('')}</table>`;
   const box=(on)=>`<span class="bx ${on?'on':''}"></span>`;
   // ---- page 1
-  const catGrid=CATS.map(([n,c,i])=>`<div class="cg"><span class="dt2" style="background:${c}"></span>${box((p.categories||[]).includes(n))}${ico(i,15,'margin:0 5px 0 4px;vertical-align:middle')}${esc(n)}</div>`).join('');
+  const catGrid=CATS.map(([n,c,i])=>{const on=(p.categories||[]).includes(n);return `<div class="cg ${on?'sel':''}"><span class="dt2" style="background:${c}"></span>${on?'':box(false)}<span class="ci">${ico(i,15,'vertical-align:middle')}</span>${esc(n)}${on?'<b class="tk">&#10003;</b>':''}</div>`}).join('');
   const ppeGrid=PPE.map(([n,i])=>`<div class="cg">${box((p.ppe||[]).includes(n))}${ico(i,15,'margin:0 5px 0 4px;vertical-align:middle')}${esc(n)}</div>`).join('');
   const workers=(p.personnel||[]).filter(w=>w.name);
   const perTbl=`<table class="gt"><tr><th>Name</th><th>Company</th><th>Role</th><th>Note</th></tr>${sp.supervisor?`<tr><td>${esc(sp.supervisor)}</td><td>${esc(sp.ptype==='contractor'?(p.contractor_company||'Contractor'):'Classic Pack')}</td><td>Work supervisor</td><td>${esc(sp.supervisor_contact||'')}</td></tr>`:''}${workers.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(sp.ptype==='contractor'?(p.contractor_company||'Contractor'):'Classic Pack')}</td><td>Worker</td><td>${esc(w.note||'')}</td></tr>`).join('')||(sp.supervisor?'':'<tr><td colspan="4">-</td></tr>')}</table>`;
   const dec=(txt,cls)=>`<span class="dc ${cls||''}">${txt}</span>`;
   const hodC=p.hod_at?(p.override_by?dec('APPROVED FOR HOD'):dec('APPROVED')):(p.status==='denied'&&p.denied_by&&!p.mgr_at?dec('DENIED','no'):dec('PENDING','wt'));
   const mgrC=p.mgr_at?dec('APPROVED'):(p.status==='denied'?dec('DENIED','no'):dec('PENDING','wt'));
-  const apTbl=`<table class="gt"><tr><th>Role</th><th>Name</th><th>Decision</th><th>Date and time</th></tr>
-   <tr><td>Initiator</td><td>${esc(p.created_by_name||p.created_by)}</td><td>${dec('RAISED')}</td><td>${D(p.submitted_at)}</td></tr>
-   <tr><td>HOD (Area Owner and Dept Head)</td><td>${esc(p.hod_name||g.hod||'Not set')}</td><td>${hodC}</td><td>${D(p.hod_at)}</td></tr>
-   <tr><td>Manager (Safety Coordinator)</td><td>${esc(p.mgr_name||'Manager')}</td><td>${mgrC}</td><td>${D(p.mgr_at)}</td></tr>
+  const hodNm=esc(p.hod_name||g.hod||'Not set'),sgl='<div style="height:26px;border-bottom:1px solid #6b7690"></div>';
+  const apTbl=`<table class="gt"><tr><th style="width:24%">Signature of</th><th>Name</th><th>Decision</th><th>Date and time</th><th style="width:20%">Signature</th></tr>
+   <tr><td>Initiator</td><td>${esc(p.created_by_name||p.created_by)}</td><td>${dec('RAISED')}</td><td>${D(p.submitted_at)}</td><td>${sgl}</td></tr>
+   <tr><td>HOD (Initiator)</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
+   <tr><td>Work Area HOD / Owner</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
+   <tr><td>Safety Coordinator</td><td>${esc(p.mgr_name||'Manager')}</td><td>${mgrC}</td><td>${D(p.mgr_at)}</td><td>${sgl}</td></tr>
    ${p.override_by?`<tr><td colspan="4">Approved for the HOD by ${esc(p.override_by)}. Reason: ${esc(p.override_reason||'')}</td></tr>`:''}${p.status==='denied'?`<tr><td colspan="4">Denied by ${esc(p.denied_by||'')}. Reason: ${esc(p.deny_reason||'')}</td></tr>`:''}</table>`;
   const exTbl=ex.length?sec('TIME EXTENSIONS',`<table class="gt"><tr><th>#</th><th>Extended by</th><th>New valid until</th><th>Reason</th><th>Approved by (HOD / Manager)</th></tr>${ex.map(e=>`<tr><td>${e.seq}</td><td>${e.hours} h</td><td>${D(e.new_valid_until)}</td><td>${esc(e.reason||'')}</td><td>${esc(e.hod_name||'-')} / ${esc(e.mgr_name||'-')}${e.override_by?' (for HOD: '+esc(e.override_reason||'')+')':''}</td></tr>`).join('')}</table>`):'';
   const attTbl=att.length?sec('ATTACHED FORMS',`<div class="al">${att.map((k,i)=>`Page ${3+i}: ${esc(FORM_TITLE[k])}`).join('&nbsp;&nbsp;&nbsp;')}</div>`):'';
@@ -893,18 +910,18 @@ function pdfHTML(g){
    ${sec('B. WORK CATEGORY AND PERMIT COLOUR',`<div class="gr3">${catGrid}</div>`)}
    ${sec('C. PERSONNEL',perTbl)}
    ${sec('D. PPE REQUIRED',`<div class="gr4">${ppeGrid}</div>`)}
-   ${sec('E. APPROVALS',apTbl)}
-   ${exTbl}${attTbl}${ftr}</div>`;
+   ${sec('E. SIGNATURES',apTbl)}
+   ${exTbl}${ftr}</div>`;
   // ---- page 2
   const s=fSummary2(cl,fm);
   const chk=FGROUPS.map(([gn,ids],gi)=>`<tr class="gh"><td colspan="5">${gi+1}. ${gn.toUpperCase()}</td></tr>`+ids.map(i=>{const f=FITEMS[i],a=(cl[i]||{}).ans,k=f[2],pgn=k&&att.includes(k)?` (FORM p.${3+att.indexOf(k)})`:'';
-     return `<tr><td class="it">${ico(f[1],15,'margin-right:6px;vertical-align:middle')}${i}. ${esc(f[0])}${pgn}</td><td class="c ${a==='ok'?'g':''}">${a==='ok'?'&#10003;':''}</td><td class="c ${a==='notok'?'r':''}">${a==='notok'?'&#10007;':''}</td><td class="c ${a==='na'?'n':''}">${a==='na'?'N.A.':''}</td><td>${esc((cl[i]||{}).note||'')}${i==6?'<div class="mu" style="font-size:9px">'+esc(toolsTxt(cl[6],p.categories))+'</div>':''}</td></tr>`}).join('')).join('');
+     return `<tr><td class="it">${ico(f[1],15,'margin-right:6px;vertical-align:middle')}${i}. ${esc(f[0])}${pgn}</td><td class="c ${a==='ok'?'g':''}">${a==='ok'?'&#10003;':''}</td><td class="c ${a==='notok'?'r':''}">${a==='notok'?'&#10007;':''}</td><td class="c ${a==='na'?'n':''}">${a==='na'?'NA':''}</td><td>${esc((cl[i]||{}).note||'')}${i==6?'<div class="mu" style="font-size:9px">'+esc(toolsTxt(cl[6],p.categories))+'</div>':''}</td></tr>`}).join('')).join('');
   const oc=p.close_outcome,cd=p.close_data||{};
   const closure=sec('G. CLOSURE',`<table class="kv"><tr><th>Outcome</th><td>${[['closed','Closed'],['suspended','Suspended'],['cancelled','Cancelled'],['auto_closed','Auto-closed (expired)']].map(([v,l])=>`${box(oc===v||(v==='closed'&&oc==='closed_after_expiry'))} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${oc?` <span class="mu">on ${D(p.closed_at)} by ${esc(p.closed_by||'system')}</span>`:''}</td></tr>
    <tr><th>Closure checks</th><td>${[['work_completed','Work completed'],['area_safe','Area clean and safe'],['locks_removed','Locks and tags removed'],['tools_removed','Tools removed']].map(([k,l])=>`${box(cd[k])} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${cd.remarks?'<br>Remarks: '+esc(cd.remarks):''}</td></tr>
-   <tr><th>Sign-off</th><td class="sg">Receiver ____________&nbsp;&nbsp;&nbsp;HOD ____________&nbsp;&nbsp;&nbsp;Safety Coordinator ____________</td></tr></table>`);
+   </table>`);
   const page2=`<div class="pg">${hdr(2)}
-   ${sec('F. PRE-WORK SAFETY CHECKLIST',`<table class="gt ck"><tr><th>CHECKPOINT</th><th style="width:34px">OK</th><th style="width:44px">NOT OK</th><th style="width:34px">N.A.</th><th style="width:30%">NOTES / ACTION</th></tr>${chk}</table>`)}
+   ${sec('F. PRE-WORK SAFETY CHECKLIST',`<table class="gt ck"><tr><th>CHECKPOINT</th><th style="width:34px">YES</th><th style="width:34px">NO</th><th style="width:34px">NA</th><th style="width:30%">NOTES / ACTION</th></tr>${chk}</table>`)}
    <div class="rs"><span class="${s==='g'?'on':''}" style="background:#0b6b3a">ACCEPTABLE</span><span class="${s==='a'?'on':''}" style="background:#d98a00">ACTION REQUIRED</span><span class="${s==='r'?'on':''}" style="background:#b32017">STOP WORK</span></div>
    ${closure}${ftr}</div>`;
   // ---- forms
@@ -925,14 +942,14 @@ function pdfHTML(g){
   .sc{background:#0b2250;color:#fff;font-weight:800;font-size:10.5px;letter-spacing:.8px;padding:4px 8px;margin-top:8px}
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa5b8;padding:3px 6px;text-align:left;vertical-align:top}th{background:#e8eefc;font-size:10px}.kv th{width:18%}.gt th{background:#e8eefc}
   .gr3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:7px 8px;border:1px solid #9aa5b8}.gr4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;padding:7px 8px;border:1px solid #9aa5b8}
-  .cg{display:flex;align-items:center;font-size:10.5px}.dt2{width:9px;height:9px;border-radius:50%;border:1px solid #555;margin-right:5px}.bx{display:inline-block;width:10px;height:10px;border:1.3px solid #0b2250;margin-right:2px;vertical-align:middle}.bx.on{background:#0b2250}
+  .cg{display:flex;align-items:center;font-size:10.5px;padding:2px 4px;border-radius:4px}.cg .ci{margin:0 5px 0 4px}.cg.sel{background:#0b2250;color:#fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cg.sel .ci{background:#fff;border-radius:50%;padding:1px 2px;display:inline-flex}.cg.sel .dt2{border-color:#fff}.cg .tk{margin-left:auto;font-size:17px;line-height:1;color:#7dffb0;padding-left:6px}.dt2{width:9px;height:9px;border-radius:50%;border:1px solid #555;margin-right:5px}.bx{display:inline-block;width:10px;height:10px;border:1.3px solid #0b2250;margin-right:2px;vertical-align:middle}.bx.on{background:#0b2250}
   .dc{display:inline-block;border:1.5px solid #0b6b3a;color:#0b6b3a;font-weight:800;font-size:9.5px;padding:1px 8px;border-radius:7px}.dc.wt{border-color:#d98a00;color:#8a5200}.dc.no{border-color:#b32017;color:#b32017}
   .al{border:1px solid #9aa5b8;padding:5px 8px}.ck td{padding:2px 6px}.ck .gh td{background:#e8eefc;font-weight:800;font-size:10px}.ck .c{text-align:center;font-weight:800}.ck .c.g{background:#c9efd8;color:#0b6b3a}.ck .c.r{background:#ffd0d0;color:#a4161a}.ck .c.n{background:#e5e9f5}.it{font-size:10.5px}
   .rs{display:flex;gap:8px;margin:8px 0}.rs span{flex:1;text-align:center;color:#fff;font-weight:800;padding:5px;opacity:.3;letter-spacing:.5px;font-size:10px}.rs span.on{opacity:1}
   .mu{color:#555}.sg{padding:12px 6px}.fnote{margin-top:8px;padding:6px 8px;border:1px solid #9aa5b8;background:#f6f8fd}
   .ft{position:absolute;left:12mm;right:12mm;bottom:8mm;display:flex;align-items:center;gap:10px;border-top:2px solid #0b2250;padding-top:5px;font-size:9.5px;color:#444}.ft img{height:34px}.ft span{flex:1}.ft b{color:#b32017;letter-spacing:1.5px;font-size:11px}
   @media print{body{background:#fff}.pg{margin:0}}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(p.permit_no||'Permit')}</title><style>${css}</style></head><body>${page1}${page2}${formPages}<script>window.onload=function(){setTimeout(function(){if(location.hash!=='#nopr')window.print()},500)}<\/script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(p.permit_no||'Permit')}</title><style>${css}</style></head><body>${page1}${page2}<script>window.onload=function(){setTimeout(function(){if(location.hash!=='#nopr')window.print()},500)}<\/script></body></html>`;
 }
 function fSummary2(cl,fm){let no=0,op=0;for(let i=1;i<=16;i++){const a=(cl[i]||{}).ans;if(a==='notok')no++;else if(!a)op++;else if(a==='ok'&&FITEMS[i][2]&&!(fm[FITEMS[i][2]]&&fm[FITEMS[i][2]].done))op++}return no?'r':op?'a':'g'}
 function openPDF(g){const b=new Blob([pdfHTML(g)],{type:'text/html'});const w=window.open(URL.createObjectURL(b),'_blank');if(!w)toast('Please allow pop-ups for this page, then tap again.')}
