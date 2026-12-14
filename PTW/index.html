@@ -41,9 +41,10 @@ nav button{display:flex;align-items:center;gap:9px;width:100%;text-align:left;pa
 nav button:hover{background:rgba(217,179,65,.12);color:#fff}
 nav button.on{background:rgba(217,179,65,.22);color:#fff;font-weight:700}
 nav .cnt{margin-left:auto;background:var(--gold);color:#000;border-radius:10px;font-size:11px;font-weight:700;padding:0 7px}
+.uc{display:flex;align-items:center;gap:10px}.uc .av{flex:none;width:38px;height:38px;border-radius:50%;background:linear-gradient(180deg,#ffe9ad,#d9a637);color:#2a1d00;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;border:2px solid #fff3c4}.uc small{display:block;font-size:10px;color:#8fa0c8}.uc b{display:block;color:#fff;font-size:13.5px;line-height:1.25}.uc i{display:block;font-style:normal;font-size:11.5px;color:var(--gold2)}
 .side-foot{margin-top:auto;padding:12px 14px;font-size:11.5px;color:#aebce0;border-top:1px solid rgba(217,179,65,.25)}
 main{flex:1;min-width:0;display:flex;flex-direction:column}
-.top{min-height:58px;display:flex;align-items:center;gap:12px;padding:0 22px;border-bottom:1px solid rgba(217,179,65,.4);color:var(--gold2);font-weight:700;font-size:15px}
+.top{min-height:58px;display:flex;align-items:center;gap:12px;padding:0 60px 0 22px;border-bottom:1px solid rgba(217,179,65,.4);color:var(--gold2);font-weight:700;font-size:15px}
 .top .sp{flex:1}.clar{background:radial-gradient(ellipse at center,#fffaf0 0%,#fff3dc 100%);border-radius:24px;padding:2px 14px;display:flex;align-items:center;margin:8px 0}.clar img{height:24px;width:auto;display:block}.top .saved{font-weight:600;font-size:12.5px;color:#aebce0}.top .saved.err{color:#ffb4b4}
 #stripe{height:9px;display:flex;background:#2a3d6b}#stripe i{flex:1}
 .wrap{padding:18px 22px 40px;max-width:1280px;width:100%}
@@ -928,7 +929,7 @@ async function start(tok){
     if(!ME){gate('Your role is not set up for Permit to Work. Please ask your administrator.');return}
     DEPTS=(await rpc('ptw_depts'))||[]; await loadDrafts();
   }catch(e){gate('Could not connect. Check your internet and reopen this tile.');return}
-  $('who').textContent=ME.name+' ('+roleName(ME)+')';
+  $('who').innerHTML='<div class="uc"><span class="av">'+esc((ME.name||'?').trim().charAt(0).toUpperCase())+'</span><div><small>Signed in as</small><b>'+esc(ME.name||'')+'</b><i>'+esc(roleName(ME))+'</i></div></div>';
   $('gate').style.display='none';$('app').style.display='flex';
   refreshNav();render();shown();refreshApprCount();startTick();
   setInterval(async()=>{try{const u=await (await fetch(SUPABASE_URL+'/rest/v1/rpc/nexus_session',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_token:TOKEN})})).json(); if(!u||u.message){gate('Your Nexus session has ended. Please sign in again in the Gateway of CP.')}}catch(e){}},180000);
