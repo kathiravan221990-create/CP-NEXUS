@@ -280,7 +280,7 @@ window.addEventListener('pagehide',()=>{if(Object.keys(dirty).length)flush(true)
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&Object.keys(dirty).length)flush(true)});
 
 /* ================= navigation ================= */
-const NAV=[['reports','Dashboard','gauge'],['raise','Raise permit','general'],['drafts','My drafts','usercheck'],['approvals','Approvals','aid'],['active','Active permits','warn'],['history','History','shield']];
+const NAV=[['reports','Dashboard','gauge'],['raise','Raise permit','general'],['drafts','My drafts','usercheck'],['approvals','Approvals','aid'],['status','Permit Status','warn'],['active','Active permits','warn'],['history','History','shield']];
 function refreshNav(){
   const h=NAV.map(([k,t,i])=>`<button data-k="${k}" class="${PAGE===k?'on':''}">${ico(i,20)}${t}${k==='drafts'&&DRAFTS.length?`<span class="cnt">${DRAFTS.length}</span>`:''}${k==='approvals'&&APPR_N?`<span class="cnt">${APPR_N}</span>`:''}</button>`).join('');
   $('nav').innerHTML='<div class="hd">'+ico('general',22,'margin-right:9px;flex:none')+'Permit to Work</div>'+h;
@@ -302,14 +302,14 @@ function stripe(){
 /* ================= render ================= */
 function render(){
   stripe();
-  const crumbs={raise:'Raise permit',drafts:'My drafts',approvals:'Approvals',active:'Active permits',history:'History',reports:'Dashboard'};
+  const crumbs={raise:'Raise permit',drafts:'My drafts',approvals:'Approvals',status:'Permit Status',active:'Active permits',history:'History',reports:'Dashboard'};
   $('crumb').textContent='Permit to Work › '+crumbs[PAGE];
   if(PAGE!=='raise') setSaved('');
   else if(savedAt&&R.id) setSaved('Draft saved at '+fmtTime(savedAt));
   const p=$('page');
   if(PAGE==='raise') p.innerHTML=renderRaise();
   else if(PAGE==='drafts') p.innerHTML=renderDrafts();
-  else if(['approvals','active','history'].includes(PAGE)){ if(DETAIL&&DD){p.innerHTML=renderDetail();bindDetail()}else{ if(DETAIL&&!DD)DETAIL=null; p.innerHTML='<div class="card"><div class="empty">Loading…</div></div>'; loadList(PAGE)} }
+  else if(['approvals','status','active','history'].includes(PAGE)){ if(DETAIL&&DD){p.innerHTML=renderDetail();bindDetail()}else{ if(DETAIL&&!DD)DETAIL=null; p.innerHTML='<div class="card"><div class="empty">Loading…</div></div>'; loadList(PAGE)} }
   else if(PAGE==='reports'){p.innerHTML='<div class="card"><div class="empty">Loading…</div></div>';loadReports()}
   else p.innerHTML=`<div class="card"><h2>${crumbs[PAGE]}</h2></div>`;
   if(PAGE==='raise') bindRaise(); if(PAGE==='drafts') bindDrafts();
@@ -690,7 +690,7 @@ function checkForm(k){
 }
 
 
-/* ================= Approvals, Active permits, History, permit view ================= */
+/* ================= Approvals, Permit Status, History, permit view ================= */
 let DETAIL=null,DD=null,APPR_N=0,TICK=null;
 const STAT={draft:'Draft',pending_hod:'Waiting for HOD',pending_manager:'Waiting for Manager',active:'Active',expired:'Expired',closed:'Closed',suspended:'Suspended',cancelled:'Cancelled',denied:'Denied'};
 const EVL={submitted:'Sent for approval',hod_approved:'Approved by HOD',activated:'Approved by Manager - work started',activated_override:'Approved by Manager for the HOD',denied:'Denied',extension_requested:'Extension requested',extension_hod_approved:'Extension approved by HOD',extension_approved:'Extension approved by Manager',extension_approved_override:'Extension approved by Manager for the HOD',extension_denied:'Extension denied',auto_closed:'Closed automatically at the end of its time',closed_closed:'Closed - work completed',closed_suspended:'Suspended',closed_cancelled:'Cancelled',reauthorise_requested:'Sent again for approval'};
@@ -704,9 +704,9 @@ async function loadList(page){
     const rows=(await rpc('ptw_list',{p_scope:page}))||[];
     if(PAGE!==page||DETAIL)return;
     if(page==='approvals'){APPR_N=rows.length;refreshNav()}
-    const empty={approvals:'Nothing is waiting for your approval.',active:'There are no active permits now.',history:'No closed permits yet.'}[page];
-    const head={approvals:'Approvals',active:'Active permits',history:'History'}[page];
-    p.innerHTML=`<div class="card"><h2>${ico(page==='approvals'?'aid':page==='active'?'warn':'gauge',26)}${head} <small>${rows.length} permit(s). Tap a row to open</small></h2>${rows.length?`<table><thead><tr><th>Permit no.</th><th>Work</th><th>Department</th><th>Location</th><th>Category</th><th>Status</th><th>${page==='history'?'Closed':'Valid until'}</th></tr></thead><tbody>${rows.map(r=>`<tr class="clk" data-pid="${r.id}"><td><b>${esc(r.permit_no||'-')}</b></td><td>${esc((r.reason||'').slice(0,70))}</td><td>${esc(r.department||'')}</td><td>${esc(r.location||'')}</td><td>${catDots(r.categories)}</td><td>${stChip(r.status)}${r.pending_ext?' <span class="chipst st-pending_hod">+'+r.pending_ext.hours+' h extension</span>':''}</td><td>${page==='history'?fmtDT(r.closed_at):(r.valid_until?fmtDT(r.valid_until)+'<br><span class="mut" style="color:#5a4a10">'+leftTxt(r.valid_until)+'</span>':'-')}</td></tr>`).join('')}</tbody></table>`:`<div class="empty">${empty}</div>`}</div>`;
+    const empty={approvals:'Nothing is waiting for your approval.',status:'No permits raised yet. A permit appears here as soon as it is raised.',active:'There are no active permits now. A permit becomes active after HOD and Manager approve it.',history:'No closed permits yet.'}[page];
+    const head={approvals:'Approvals',status:'Permit Status',active:'Active permits',history:'History'}[page];
+    p.innerHTML=`<div class="card"><h2>${ico(page==='approvals'?'aid':(page==='active'||page==='status')?'warn':'gauge',26)}${head} <small>${rows.length} permit(s). Tap a row to open</small></h2>${rows.length?`<table><thead><tr><th>Permit no.</th><th>Work</th><th>Department</th><th>Location</th><th>Category</th><th>Status</th><th>${page==='history'?'Closed':'Valid until'}</th></tr></thead><tbody>${rows.map(r=>`<tr class="clk" data-pid="${r.id}"><td><b>${esc(r.permit_no||'-')}</b></td><td>${esc((r.reason||'').slice(0,70))}</td><td>${esc(r.department||'')}</td><td>${esc(r.location||'')}</td><td>${catDots(r.categories)}</td><td>${stChip(r.status)}${r.pending_ext?' <span class="chipst st-pending_hod">+'+r.pending_ext.hours+' h extension</span>':''}</td><td>${page==='history'?fmtDT(r.closed_at):(r.valid_until?fmtDT(r.valid_until)+'<br><span class="mut" style="color:#5a4a10">'+leftTxt(r.valid_until)+'</span>':'-')}</td></tr>`).join('')}</tbody></table>`:`<div class="empty">${empty}</div>`}</div>`;
     p.querySelectorAll('[data-pid]').forEach(tr=>tr.onclick=()=>openDetail(tr.dataset.pid));
   }catch(e){if(PAGE===page)p.innerHTML='<div class="card"><div class="msg err">Could not load: '+esc(e.message)+'</div></div>'}
 }
@@ -805,7 +805,7 @@ function renderDetail(){
  ${row('Work category',(p.categories||[]).map(n=>{const c=CATS.find(x=>x[0]===n);return '<span class="stripe-chip" style="background:'+(c?c[1]:'#999')+'"></span>'+esc(n)}).join(', '))}${row('PPE',esc((p.ppe||[]).join(', ')))}
  ${row('Started',p.started_at?fmtDT(p.started_at):'Not started')}${row('Valid until',p.valid_until?fmtDT(p.valid_until)+(exDone?' (extended by '+exDone+' h)':''):'-')}
  ${p.status==='denied'?row('Denied',esc((p.denied_by||'')+': '+(p.deny_reason||''))):''}${p.override_by?row('Approved for HOD',esc(p.override_by+' - '+(p.override_reason||''))):''}</div></div>
- ${DETAIL_FROM==='active'?flowHTML(g):''}
+ ${(DETAIL_FROM==='active'||DETAIL_FROM==='status')?flowHTML(g):''}
  <div class="pp"><div class="card"><h2>${ico('users',26)}Permit receiver</h2>
   <div class="sig"><div><b>Initiator</b>${esc(p.created_by_name||p.created_by)} ${p.emp_id?'(ID '+esc(p.emp_id)+')':''}<br>Contact ${esc(p.contact||'-')}</div><div>${p.submitted_at?'Sent '+fmtDT(p.submitted_at):''}</div></div>
   <div class="sig"><div><b>Work supervisor</b>${esc(sp.supervisor||'-')} ${sp.supervisor_contact?'('+esc(sp.supervisor_contact)+')':''}</div><div>${sp.ptype==='contractor'?'Contractor: '+esc(p.contractor_company||''):'In-house'}</div></div>
@@ -852,7 +852,7 @@ function startTick(){clearInterval(TICK);TICK=setInterval(async()=>{
   const e=$('leftt');if(e&&DD)e.textContent=leftTxt(DD.permit.valid_until);
   if(document.hidden)return;
   if(DETAIL){try{const x=await rpc('ptw_get',{p_id:DETAIL});if(x&&x.ok&&JSON.stringify(x.permit)+JSON.stringify(x.extensions)!==JSON.stringify(DD.permit)+JSON.stringify(DD.extensions)&&!$('modal').style.display.includes('flex')){DD=x;render()}}catch(x){}}
-  else if(['approvals','active','history'].includes(PAGE)&&!$('modal').style.display.includes('flex'))loadList(PAGE);
+  else if(['approvals','status','active','history'].includes(PAGE)&&!$('modal').style.display.includes('flex'))loadList(PAGE);
   refreshApprCount();
 },30000)}
 

@@ -298,6 +298,28 @@ body{background:radial-gradient(120% 80% at 50% -10%,#0a2347 0%,#041126 55%,#020
 .fb.on .fi *{stroke:#3a2500}
 
 .fe{font-style:normal;font-size:24px;line-height:1;font-family:"Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif}
+
+.pwf .flow{display:flex;align-items:flex-start;padding:6px 0 2px}
+.pwf .fs{flex:1;text-align:center;position:relative;padding:0 4px;min-width:0}
+.pwf .fs:not(:first-child)::before{content:"";position:absolute;top:25px;left:-50%;width:100%;height:4px;background:#3a4a70;z-index:0}
+.pwf .fs.done:not(:first-child)::before,.pwf .fs.cur:not(:first-child)::before,.pwf .fs.bad:not(:first-child)::before,.pwf .fs.warn:not(:first-child)::before{background:#2e9e5b}
+.pwf .fs.skip:not(:first-child)::before{background:#2e9e5b}
+.pwf .fc{width:54px;height:54px;border-radius:50%;margin:0 auto;display:flex;align-items:center;justify-content:center;position:relative;z-index:1;border:3px solid #3a4a70;background:#fff5c9}
+.pwf .fc svg,.pwf .fc img{width:30px;height:30px}
+.pwf .fs.todo .fc svg,.pwf .fs.todo .fc img{opacity:.4;filter:grayscale(.6)}.pwf .fs.todo .fc{background:#c9d1e6}
+.pwf .fs.done .fc{border-color:#2e9e5b}.pwf .fs.skip .fc{border-color:#2e9e5b;border-style:dashed;background:#dfe6f7}.pwf .fs.skip .fc svg{opacity:.5}
+.pwf .fs.cur .fc{border-color:#f0c75a;animation:fpulse 1.6s infinite}
+.pwf .fs.bad .fc{border-color:#d64545}.pwf .fs.warn .fc{border-color:#e8912d}
+.pwf .fbd{position:absolute;right:-6px;bottom:-4px;width:20px;height:20px;border-radius:50%;font:800 12px/20px Arial,sans-serif;color:#fff;border:2px solid #0d2149}
+.pwf .fs.done .fbd,.pwf .fs.skip .fbd{background:#2e9e5b}.pwf .fs.bad .fbd{background:#d64545}.pwf .fs.warn .fbd{background:#e8912d}.pwf .fs.cur .fbd{background:#f0c75a;color:#0a1a38}
+.pwf .fs:not(:first-child)::before{top:25px}
+.pwf 0%{box-shadow:0 0 0 0 rgba(240,199,90,.7)}.pwf 70%{box-shadow:0 0 0 12px rgba(240,199,90,0)}.pwf 100%{box-shadow:0 0 0 0 rgba(240,199,90,0)}
+.pwf .fs .fl{font-weight:700;margin-top:8px;font-size:14px;color:#eef3ff}
+.pwf .fs .fn,.pwf .fext .fn{font-size:12.5px;color:#b9c6e6;margin-top:2px;overflow-wrap:anywhere}
+.pwf .fs.cur .fn{color:#f0c75a;font-weight:700}.pwf .fs.bad .fn{color:#ff9a9a}.pwf .fs.warn .fn{color:#ffc27a}
+.pwf .fext{margin-top:14px;padding-top:12px;border-top:1px dashed #3a4a70}
+.pwf .fext .flow{padding-top:0}
+@media(max-width:700px){.pwf .flow{flex-direction:column;gap:0}.pwf .fs{display:flex;text-align:left;gap:12px;padding:0 0 18px 0}.pwf .fs:not(:first-child)::before{left:25px;top:-22px;width:4px;height:22px}.pwf .fs .fc{margin:0;flex:none}.pwf .fs>div.ft{flex:1}.pwf .fs .fl{margin-top:2px}}
 </style><script>try{if(window.parent!==window)document.documentElement.classList.add('in-nexus')}catch(e){document.documentElement.classList.add('in-nexus')}</script>
 </head>
 <body>
@@ -372,7 +394,7 @@ function hideL(){if(--spin<=0){spin=0;clearTimeout(spinT);$('#loader').style.dis
 const busy=async f=>{showL();try{return await f()}finally{hideL()}};
 
 /* ---------- state ---------- */
-let wc=[],rq=[],docs=[],settings={},filter='ALL',q='',sig={},gp=[];
+let wc=[],rq=[],docs=[],settings={},filter='ALL',q='',sig={},gp=[],pw=[],ps=[];
 const rqById=id=>rq.find(r=>r.id===id),wcById=id=>wc.find(t=>t.id===id);
 const ageTxt=ts=>{const m=Math.max(0,Math.floor((Date.now()-new Date(ts).getTime())/60000));if(m<60)return m+' min';const h=Math.floor(m/60);if(h<24)return h+' h '+(m%60)+' m';const d=Math.floor(h/24);return d+' d '+(h%24)+' h'};
 
@@ -428,6 +450,8 @@ async function load(quiet){
   }
   if(ME.role==='manager')jobs.push(empLoad().then(()=>{},e=>{em=[];warns.push('New employees could not be read: '+e.message)}));
   if(ME.role==='manager')jobs.push(sbq('rpc/sec_gp_queue',{method:'POST',body:'{}'}).then(d=>{gp=(d&&d.ok?d.rows:[]).filter(x=>x.approval_stage==='pending_hod'||x.approval_stage==='pending_manager')},e=>{gp=[];warns.push('Gate passes could not be read: '+e.message)}));
+  jobs.push(sbq('rpc/ptw_list',{method:'POST',body:JSON.stringify({p_scope:'status'})}).then(d=>{ps=Array.isArray(d)?d:[]},e=>{ps=[]}));
+  if(ME.role==='manager')jobs.push(sbq('rpc/ptw_list',{method:'POST',body:JSON.stringify({p_scope:'approvals'})}).then(d=>{pw=Array.isArray(d)?d:[]},e=>{pw=[];warns.push('Permits could not be read: '+e.message)}));
   await Promise.all(jobs);
  };
  if(quiet)await go();else await busy(go);
@@ -471,20 +495,24 @@ async function emDecide(id,act){const c=($('#emc').value||'').trim();if(act==='r
 /* ---------- render ---------- */
 const rqAmt=()=>rq.reduce((s,r)=>s+Number(r.amount||0),0),wcAmt=()=>wc.reduce((s,t)=>s+Number(t.quoted_amount||0),0);
 function render(){
- const emP=em.filter(x=>x.status==='PENDING');const n=wc.length+rq.length+emP.length+gp.length;
+ const emP=em.filter(x=>x.status==='PENDING');const n=wc.length+rq.length+emP.length+gp.length+pw.length;const pa=ps.filter(x=>x.status==='active');
  document.title=(n?'('+n+') ':'')+'CP Approvals';
- const IC={ALL:'&#128203;',WC:'&#128295;',RQ:'&#128722;',EM:'&#128119;',GP:'&#127903;'};
+ const IC={ALL:'&#128203;',WC:'&#128295;',RQ:'&#128722;',EM:'&#128119;',GP:'&#127903;',PW:'&#128119;',PS:'&#128679;',PA:'&#9888;'};
  const fb=(k,c,l)=>`<button class="fb${filter===k?' on':''}" onclick="filter='${k}';render()"><i class="fe">${IC[k]}</i><span>${l}</span><b>${c}</b></button>`;
- $('#tiles').innerHTML=`<div class="fbs">${fb('ALL',n,'All')}${fb('WC',wc.length,'Work Card')}${fb('RQ',rq.length,'Requisition')}${ME&&ME.role==='manager'?fb('EM',emP.length,'New / Rejoin'):''}${ME&&ME.role==='manager'?fb('GP',gp.length,'Gate Pass'):''}</div>`;
+ $('#tiles').innerHTML=`<div class="fbs">${fb('ALL',n,'All')}${fb('WC',wc.length,'Work Card')}${fb('RQ',rq.length,'Requisition')}${ME&&ME.role==='manager'?fb('EM',emP.length,'New / Rejoin'):''}${ME&&ME.role==='manager'?fb('GP',gp.length,'Gate Pass'):''}${ME&&ME.role==='manager'?fb('PW',pw.length,'Permit to Work'):''}${fb('PS',ps.length,'Permit Status')}${fb('PA',pa.length,'Active Permits')}</div>`;
  const s=q.trim().toLowerCase();
  let items=[];
- if(filter!=='RQ'&&filter!=='EM'&&filter!=='GP')wc.forEach(t=>items.push({k:'WC',id:t.id,ts:t.raised_at,t}));
- if(filter!=='WC'&&filter!=='EM'&&filter!=='GP')rq.forEach(r=>items.push({k:'RQ',id:r.id,ts:new Date(r.raised_at||r.created_at).getTime(),t:r}));
+ const PWF=['PW','PS','PA'].includes(filter);
+ if(!PWF&&filter!=='RQ'&&filter!=='EM'&&filter!=='GP')wc.forEach(t=>items.push({k:'WC',id:t.id,ts:t.raised_at,t}));
+ if(!PWF&&filter!=='WC'&&filter!=='EM'&&filter!=='GP')rq.forEach(r=>items.push({k:'RQ',id:r.id,ts:new Date(r.raised_at||r.created_at).getTime(),t:r}));
+ if(ME&&ME.role==='manager'&&(filter==='ALL'||filter==='PW'))pw.forEach(x=>items.push({k:'PW',id:x.id,ts:new Date(x.submitted_at||0).getTime(),t:x}));
+ if(filter==='PS')ps.forEach(x=>items.push({k:'PS',id:x.id,ts:-new Date(x.submitted_at||0).getTime(),t:x}));
+ if(filter==='PA')pa.forEach(x=>items.push({k:'PS',id:x.id,ts:new Date(x.valid_until||0).getTime(),t:x}));
  if(ME&&ME.role==='manager'&&(filter==='ALL'||filter==='GP'))gp.forEach(x=>items.push({k:'GP',id:x.id,ts:new Date(x.created_at||0).getTime(),t:x}));
  if(ME&&ME.role==='manager'&&(filter==='ALL'||filter==='EM'))emP.forEach(x=>items.push({k:'EM',id:x.emp_id,ts:new Date(x.prepared_at||0).getTime(),t:x}));
  if(s)items=items.filter(i=>JSON.stringify(i.t).toLowerCase().includes(s));
- const gr={WC:0,RQ:1,EM:2,GP:3};items.sort((a,b)=>gr[a.k]-gr[b.k]||a.ts-b.ts);
- $('#list').innerHTML=items.length?items.map(i=>i.k==='WC'?wcCard(i.t):i.k==='EM'?emCard(i.t):i.k==='GP'?gpCard(i.t):rqCard(i.t)).join(''):`<div class="empty"><big>&#9989;</big>${n?'Nothing matches your search.':'Nothing is waiting for your approval.'}</div>`;
+ const gr={WC:0,RQ:1,EM:2,GP:3,PW:4,PS:5};items.sort((a,b)=>gr[a.k]-gr[b.k]||a.ts-b.ts);
+ $('#list').innerHTML=items.length?items.map(i=>i.k==='WC'?wcCard(i.t):i.k==='EM'?emCard(i.t):i.k==='GP'?gpCard(i.t):i.k==='PW'?pwCard(i.t):i.k==='PS'?psCard(i.t):rqCard(i.t)).join(''):`<div class="empty"><big>&#9989;</big>${n?'Nothing matches your search.':'Nothing is waiting for your approval.'}</div>`;
 }
 function wcCard(t){
  const l2=Number(t.lvl||1)===2;
@@ -528,6 +556,103 @@ async function gpDecide(id,act){
  if(act==='override'){const a=$('#gpr').value,b=($('#gpc').value||'').trim();reason=a+(b?' - '+b:'')}
  try{const d=await busy(()=>sbq('rpc/sec_gp_decide',{method:'POST',body:JSON.stringify({p_id:id,p_action:act,p_reason:reason})}));
   if(!d||!d.ok)throw new Error(({reason_needed:'Enter a reason',not_allowed_now:'Already handled by someone else',not_allowed:'Not allowed'})[d&&d.error]||'Could not save');
+  toast(act==='deny'?'Denied':'Approved');closeModal()}catch(e){toast(String(e.message).slice(0,110));closeModal()}
+ await load(true)}
+
+/* ---------- Permit to Work : approvals, Permit Status, Active permits ---------- */
+const PWICONS={"general": "<rect x=\"7\" y=\"7\" width=\"34\" height=\"39\" rx=\"4\" fill=\"#d9b341\" stroke=\"#0b2250\" stroke-width=\"2\"/><rect x=\"11\" y=\"12\" width=\"26\" height=\"30\" fill=\"#fff\"/><rect x=\"16\" y=\"3\" width=\"16\" height=\"9\" rx=\"3\" fill=\"#9aa5b8\" stroke=\"#0b2250\" stroke-width=\"2\"/><path d=\"M15 27l6 6 12-13\" fill=\"none\" stroke=\"#1b8a3e\" stroke-width=\"4.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "usercheck": "<circle cx=\"19\" cy=\"16\" r=\"8\" fill=\"#f1c27d\"/><path d=\"M3 44a16 14 0 0 1 32 0z\" fill=\"#1e6fd0\" stroke=\"#0b2250\" stroke-width=\"1.5\"/><circle cx=\"36\" cy=\"34\" r=\"10\" fill=\"#1b8a3e\" stroke=\"#fff\" stroke-width=\"2\"/><path d=\"M31 34l4 4 6-8\" fill=\"none\" stroke=\"#fff\" stroke-width=\"3.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "shield": "<path d=\"M7 5h34v22a17 17 0 0 1-34 0z\" fill=\"#0b2250\" stroke=\"#9aa5b8\" stroke-width=\"2\"/><rect x=\"12\" y=\"15\" width=\"24\" height=\"9\" rx=\"2\" fill=\"#1b8a3e\" stroke=\"#9aa5b8\" stroke-width=\"2\"/><path d=\"M15 18h8\" stroke=\"#bff0c8\" stroke-width=\"2\"/><path d=\"M14 36c3 3 6 4 10 4\" stroke=\"#9aa5b8\" stroke-width=\"2\" fill=\"none\"/>", "helmet": "<path d=\"M6 32a18 18 0 0 1 36 0z\" fill=\"#f4c20d\" stroke=\"#0b2250\" stroke-width=\"2\"/><rect x=\"3\" y=\"31\" width=\"42\" height=\"7\" rx=\"3.5\" fill=\"#f4c20d\" stroke=\"#0b2250\" stroke-width=\"2\"/><rect x=\"20\" y=\"7\" width=\"8\" height=\"15\" rx=\"2\" fill=\"#e0a800\" stroke=\"#0b2250\" stroke-width=\"2\"/><path d=\"M12 28a12 12 0 0 1 5-9\" stroke=\"#fff\" stroke-width=\"2.5\" fill=\"none\" stroke-linecap=\"round\" opacity=\".7\"/>", "lock": "<path d=\"M15 22v-6a9 9 0 0 1 18 0v6\" fill=\"none\" stroke=\"#9aa5b8\" stroke-width=\"5.5\"/><path d=\"M15 22v-6a9 9 0 0 1 18 0v6\" fill=\"none\" stroke=\"#0b2250\" stroke-width=\"1\" /><rect x=\"9\" y=\"22\" width=\"30\" height=\"22\" rx=\"4\" fill=\"#d9b341\" stroke=\"#0b2250\" stroke-width=\"2\"/><circle cx=\"24\" cy=\"31\" r=\"3.2\" fill=\"#0b2250\"/><rect x=\"22.8\" y=\"32\" width=\"2.4\" height=\"7\" fill=\"#0b2250\"/><rect x=\"29\" y=\"34\" width=\"14\" height=\"11\" rx=\"2\" fill=\"#d32f2f\" stroke=\"#fff\" stroke-width=\"1.5\"/><path d=\"M33 39h6\" stroke=\"#fff\" stroke-width=\"2\"/>", "ext": "<rect x=\"13\" y=\"15\" width=\"19\" height=\"30\" rx=\"7\" fill=\"#d32f2f\" stroke=\"#0b2250\" stroke-width=\"2\"/><rect x=\"19\" y=\"8\" width=\"8\" height=\"8\" fill=\"#0b2250\"/><path d=\"M26 10h9l6 7\" fill=\"none\" stroke=\"#0b2250\" stroke-width=\"3\" stroke-linecap=\"round\"/><rect x=\"13\" y=\"27\" width=\"19\" height=\"9\" fill=\"#fff\"/><path d=\"M16 32h13\" stroke=\"#0b2250\" stroke-width=\"2\"/>", "gauge": "<circle cx=\"24\" cy=\"26\" r=\"20\" fill=\"#fff\" stroke=\"#0b2250\" stroke-width=\"3\"/><path d=\"M8.5 30A16 16 0 0 1 14 15\" stroke=\"#1b8a3e\" stroke-width=\"5\" fill=\"none\"/><path d=\"M14 15a16 16 0 0 1 20 0\" stroke=\"#f4c20d\" stroke-width=\"5\" fill=\"none\"/><path d=\"M34 15a16 16 0 0 1 5.5 15\" stroke=\"#d32f2f\" stroke-width=\"5\" fill=\"none\"/><path d=\"M24 26 33 18\" stroke=\"#0b2250\" stroke-width=\"3.2\" stroke-linecap=\"round\"/><circle cx=\"24\" cy=\"26\" r=\"3.5\" fill=\"#0b2250\"/>"};
+function ico(k,s=22,st='flex:none'){return PWICONS[k]?`<svg viewBox="0 0 48 48" width="${s}" height="${s}" style="${st}">${PWICONS[k]}</svg>`:''}
+function fmtDT(d){if(!d)return'';d=new Date(d);return d.toLocaleString('en-IN',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false,timeZone:'Asia/Kolkata'})}
+function flowHTML(g){
+  const p=g.permit,ex=g.extensions||[],ev=g.events||[];
+  const hodName=p.hod_name||g.hod||'', mgrName=p.mgr_name||'Manager';
+  const st=p.status, den=st==='denied';
+  const hodDenied=den&&!!g.hod&&!p.hod_at&&!p.mgr_at&&!p.override_by&&!!p.denied_by;
+  const steps=[];
+  steps.push({t:'Raised',n:esc(p.created_by_name||p.created_by||'')+(p.submitted_at?'<br>'+fmtDT(p.submitted_at):''),s:'done',i:'&#10003;'});
+  // HOD
+  let h;
+  if(p.hod_at) h={s:'done',i:'&#10003;',n:esc(p.hod_name||hodName)+'<br>Approved '+fmtDT(p.hod_at)};
+  else if(p.override_by) h={s:'done',i:'&#10003;',n:'Approved for HOD by '+esc(p.override_by)};
+  else if(st==='pending_hod') h={s:'cur',i:'2',n:'Waiting for '+esc(hodName||'HOD')};
+  else if(hodDenied) h={s:'bad',i:'&#10007;',n:'Denied by '+esc(p.denied_by)};
+  else h={s:'skip',i:'-',n:g.hod||p.hod_name?'Not needed':'No HOD set, goes to Manager'};
+  steps.push(Object.assign({t:'HOD approval'},h));
+  // Manager
+  let m;
+  if(p.mgr_at) m={s:'done',i:'&#10003;',n:esc(mgrName)+'<br>Approved '+fmtDT(p.mgr_at)};
+  else if(st==='pending_manager') m={s:'cur',i:'3',n:'Waiting for '+esc(mgrName)};
+  else if(den&&!hodDenied) m={s:'bad',i:'&#10007;',n:'Denied'+(p.denied_by?' by '+esc(p.denied_by):'')};
+  else m={s:'todo',i:'3',n:'Waiting for HOD first'};
+  steps.push(Object.assign({t:'Manager approval'},m));
+  // Work
+  let w;
+  if(['active'].includes(st)) w={s:'cur',i:'4',n:'Work in progress<br>Valid until '+fmtDT(p.valid_until)};
+  else if(st==='expired') w={s:'warn',i:'!',n:'Time is over. Close the permit'};
+  else if(st==='suspended') w={s:'warn',i:'II',n:'Suspended'};
+  else if(['closed','cancelled'].includes(st)) w={s:'done',i:'&#10003;',n:(p.started_at?'Started '+fmtDT(p.started_at):'Worked')};
+  else w={s:'todo',i:'4',n:'Starts after Manager approves'};
+  steps.push(Object.assign({t:'Work'},w));
+  // Closure
+  let c;
+  if(st==='closed') c={s:'done',i:'&#10003;',n:'Closed'};
+  else if(st==='cancelled') c={s:'bad',i:'&#10007;',n:'Cancelled'};
+  else c={s:'todo',i:'5',n:den?'Not started':'Pending'};
+  steps.push(Object.assign({t:'Closed'},c));
+  const BADGE={done:'&#10003;',bad:'&#10007;',warn:'!',skip:'-',cur:'&hellip;',todo:''};
+  const ICK={'Raised':'general','HOD approval':'usercheck','Manager approval':'shield','Work':'helmet','Closed':'lock','Requested':'ext','Time added':'gauge'};
+  const row=a=>'<div class="flow">'+a.map(x=>`<div class="fs ${x.s}"><div class="fc">${ico(ICK[x.t]||'general',30)}${BADGE[x.s]?`<span class="fbd">${BADGE[x.s]}</span>`:''}</div><div class="ft"><div class="fl">${x.t}</div><div class="fn">${x.n||''}</div></div></div>`).join('')+'</div>';
+  let out=row(steps);
+  const pend=ex.find(e=>['pending_hod','pending_manager'].includes(e.status));
+  if(pend){
+    const hodDone=pend.status==='pending_manager';
+    out+=`<div class="fext"><div class="fn" style="margin-bottom:8px"><b>Extension ${pend.seq}</b>: +${pend.hours} h requested by ${esc(pend.requested_by_name||pend.requested_by||'')}. It needs the same approvals again.</div>`+row([
+      {t:'Requested',n:esc(pend.reason||''),s:'done',i:'&#10003;'},
+      {t:'HOD approval',n:hodDone?'Approved':'Waiting for '+esc(hodName||'HOD'),s:hodDone?'done':'cur',i:hodDone?'&#10003;':'2'},
+      {t:'Manager approval',n:hodDone?'Waiting for '+esc(mgrName):'Waiting for HOD first',s:hodDone?'cur':'todo',i:'3'},
+      {t:'Time added',n:'+'+pend.hours+' h',s:'todo',i:'4'}])+'</div>';
+  }
+  return `<div class="pwf" style="background:#0d2149;border-radius:12px;padding:12px;color:#eef3ff"><div style="font-weight:800;color:#f0c75a;margin-bottom:6px">Approval flow <small style="font-weight:400;color:#b9c6e6">where this permit is now</small></div>${out}</div>`;
+}
+
+const pwDT=v=>v?new Date(v).toLocaleString('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',hour12:false}):'';
+async function pwView(id){
+ try{const g=await busy(()=>sbq('rpc/ptw_get',{method:'POST',body:JSON.stringify({p_id:id})}));if(!g||!g.ok)throw new Error('Could not open');
+  const p=g.permit;openModal(`<h3>${esc(p.permit_no||'Permit')}</h3><div style="font-size:13px;margin-bottom:8px">${esc(p.department||'')} &middot; ${esc(p.location||'')}<br>${esc((p.reason||'').slice(0,200))}</div><div style="max-height:62vh;overflow:auto">${flowHTML(g)}</div><div class="acts"><button class="btn dark" onclick="closeModal()">Close</button></div>`)}catch(e){toast(String(e.message).slice(0,110))}}
+function pwFlow(x){
+ const st=x.status,hod=st!=='pending_hod',mgr=['active','expired','suspended'].includes(st);
+ const s=(ok,cur,l)=>`<span style="display:inline-block;padding:3px 9px;border-radius:12px;font-size:11px;font-weight:700;margin:2px 2px 0 0;background:${ok?'#1F7A4D':cur?'#e9a23b':'rgba(255,255,255,.12)'};color:${cur?'#000':'#fff'}">${ok?'&#10003; ':cur?'&#9203; ':''}${l}</span>`;
+ return s(true,false,'Raised')+s(hod,!hod,'HOD')+s(mgr,hod&&!mgr,'Manager')+s(st==='active',false,st==='expired'?'Expired':st==='suspended'?'Suspended':'Work')
+}
+function pwLeft(x){if(x.status!=='active'||!x.valid_until)return'';const m=Math.round((new Date(x.valid_until)-Date.now())/60000);return m<=0?'time over':(m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min')+' left'}
+function pwCats(x){return (x.categories||[]).map(c=>esc(typeof c==='string'?c:(c.name||c.label||''))).filter(Boolean).join(', ')}
+function psCard(x){
+ const L={pending_hod:'WAITING FOR HOD',pending_manager:'WAITING FOR MANAGER',active:'ACTIVE',expired:'EXPIRED',suspended:'SUSPENDED'}[x.status]||x.status;
+ const sub=[x.department,x.location,pwCats(x),'Raised by '+(x.created_by_name||x.created_by||'-')].filter(Boolean).join(' · ');
+ const ext=x.pending_ext?`<div class="acs" style="color:#e9a23b">Extension of ${x.pending_ext.hours} h waiting for ${x.pending_ext.status==='pending_hod'?'HOD':'Manager'}</div>`:'';
+ return `<div class="ac rq"><div class="ach"><span class="tp">${L}</span><b class="no">${esc(x.permit_no||'')}</b><span class="age">${x.status==='active'?esc(pwLeft(x)):'raised '+esc(pwDT(x.submitted_at))}</span></div>
+ <div class="acm">${esc((x.reason||'').slice(0,160))}</div><div class="acs">${esc(sub)}</div>${x.status==='active'?`<div class="acs">Valid until ${esc(pwDT(x.valid_until))}</div>`:''}${ext}<div class="acs">${pwFlow(x)}</div><div class="acf"><button class="btn sm dark" onclick="pwView('${x.id}')">&#128065; View approval flow</button></div></div>`}
+function pwCard(x){
+ const e=x.pending_ext,waitHod=e?e.status==='pending_hod':x.status==='pending_hod';
+ const sub=[x.department,x.location,pwCats(x),'Raised by '+(x.created_by_name||x.created_by||'-')].filter(Boolean).join(' · ');
+ const tag=e?`EXTENSION ${e.hours} H`:waitHod?'WAITING FOR HOD':'PERMIT TO WORK';
+ const idv=e?e.id:x.id,k=e?'e':'p';
+ const btns=waitHod?`<button class="btn sm" style="background:transparent;border:1.5px solid #3fbf79;color:#6fd39a" onclick="pwAsk('${k}','${idv}','override')">Approve for HOD</button><button class="btn sm" style="background:#B23A2E;color:#fff" onclick="pwAsk('${k}','${idv}','deny')">&#10005; Deny</button>`
+  :`<button class="btn sm" style="background:#1F7A4D;color:#fff" onclick="pwAsk('${k}','${idv}','approve')">&#10003; Approve</button><button class="btn sm" style="background:#B23A2E;color:#fff" onclick="pwAsk('${k}','${idv}','deny')">&#10005; Deny</button>`;
+ return `<div class="ac rq"><div class="ach"><span class="tp">${tag}</span><b class="no">${esc(x.permit_no||'')}</b><span class="age">raised ${esc(pwDT(x.submitted_at))}</span></div>
+ <div class="acm">${esc((x.reason||'').slice(0,160))}</div><div class="acs">${esc(sub)}</div><div class="acs">${pwFlow(x)}</div><div class="acf"><button class="btn sm dark" onclick="pwView('${x.id}')">&#128065; Flow</button>${btns}</div></div>`}
+function pwAsk(k,id,act){const x=pw.find(p=>(k==='e'?p.pending_ext&&p.pending_ext.id:p.id)===id);if(!x)return;
+ const who=esc(x.permit_no||'')+' &middot; '+esc(x.department||'');const T=k==='e'?'extension':'permit';
+ if(act==='approve'){openModal(`<h3>Approve ${T}</h3><div style="font-size:13px">${who}</div><div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn" style="background:#1F7A4D;color:#fff" onclick="pwDecide('${k}','${id}','approve')">Approve</button></div>`);return}
+ if(act==='override'){openModal(`<h3>Approve on behalf of the HOD</h3><div style="font-size:13px">${who}<br>This is stamped on the ${T} and the HOD is told.</div><label>Reason *</label><select id="pwr" style="width:100%;padding:10px;border-radius:8px"><option>HOD on leave</option><option>HOD not reachable</option><option>HOD in a meeting / away from the plant</option><option>Urgent / emergency</option></select><label>Note (optional)</label><textarea id="pwc" placeholder="Optional"></textarea><div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn" style="background:#1F7A4D;color:#fff" onclick="pwDecide('${k}','${id}','override')">Approve for HOD</button></div>`);return}
+ openModal(`<h3>Deny ${T}</h3><div style="font-size:13px">${who}</div><label>Reason * (the requester will see it)</label><textarea id="pwc" placeholder="Why is it denied?"></textarea><div class="acts"><button class="btn dark" onclick="closeModal()">Cancel</button><button class="btn" style="background:#B23A2E;color:#fff" onclick="pwDecide('${k}','${id}','deny')">Deny</button></div>`);
+}
+async function pwDecide(k,id,act){
+ let reason=null;
+ if(act==='deny'){reason=($('#pwc').value||'').trim();if(reason.length<3){toast('Enter a reason');return}}
+ if(act==='override'){const a=$('#pwr').value,b=($('#pwc').value||'').trim();reason=a+(b?' - '+b:'')}
+ try{const d=await busy(()=>sbq('rpc/'+(k==='e'?'ptw_ext_decide':'ptw_decide'),{method:'POST',body:JSON.stringify(k==='e'?{p_ext:id,p_action:act,p_reason:reason}:{p_id:id,p_action:act,p_reason:reason})}));
+  if(!d||!d.ok)throw new Error(({reason_needed:'Enter a reason',not_allowed_now:'Already handled by someone else',not_allowed:'Not allowed',permit_not_active:'The permit is no longer active'})[d&&d.error]||'Could not save');
   toast(act==='deny'?'Denied':'Approved');closeModal()}catch(e){toast(String(e.message).slice(0,110));closeModal()}
  await load(true)}
 
