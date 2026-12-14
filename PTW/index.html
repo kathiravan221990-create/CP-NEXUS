@@ -61,6 +61,14 @@ textarea.f{width:100%;min-height:64px;resize:vertical}
 .chip{display:inline-flex;align-items:center;padding:4px 12px;border-radius:14px;border:1px solid var(--gold);color:var(--gold2);font-weight:600;font-size:12.5px;margin:0 6px 6px 0;cursor:pointer;user-select:none;background:transparent;font-family:inherit}
 .chip.on{background:var(--gold);color:#000}
 .tools{grid-column:1/4;margin-top:8px;padding:10px;border:1px dashed #b8a24a;border-radius:8px;background:#fffbe6}.tools .sub{color:#4a3d00}.tchk{text-align:left;display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid #c9b45a;border-radius:10px;background:#fff;color:#1a2540;font-weight:600;font-size:12.5px;cursor:pointer}.tchk.on{background:#d8f2df;border-color:#2e9e5b}.tchk input{width:16px;height:16px;flex:none}
+
+.row.top{align-items:flex-start}
+.reqbad{color:#ff9a9a!important}.reqbad .f{border:2px solid #e5484d!important;background:#fff0f0!important}
+.reqbad::after{content:"Required - please fill this";display:block;color:#ff8f8f;font-size:11.5px;font-weight:700;margin-top:3px}
+.cardbad{outline:2px solid #e5484d;box-shadow:0 0 0 4px rgba(229,72,77,.18)}.cardbad>h2::after{content:"Required";margin-left:10px;color:#ff8f8f;font-size:12px;font-weight:800}
+.fibad{outline:2px solid #e5484d;outline-offset:-2px;background:#ffe3e3!important}.fibad .nm::after{content:attr(data-why);margin-left:8px;color:#a4161a;font-weight:800;font-size:12px}
+.flash{animation:flash 1s 2}@keyframes flash{50%{box-shadow:0 0 0 7px rgba(240,199,90,.95)}}
+a.ml{color:#a4161a;font-weight:700;text-decoration:underline;cursor:pointer}
 .chip.lock{cursor:default}.chip .lk{margin-left:6px;font-size:11px}.catgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px 10px}.catgrid .chip{margin:0;justify-content:flex-start;padding:7px 12px;border-radius:12px}@media(max-width:560px){.catgrid{grid-template-columns:repeat(2,1fr)}}
 .catgrid.ppegrid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.ppegrid .chip{white-space:nowrap;overflow:hidden}
 .chip i.dot{width:12px;height:12px;border-radius:50%;border:1.5px solid rgba(0,0,0,.35);display:inline-block;margin-right:6px}
@@ -320,7 +328,7 @@ function renderRaise(){
     const hod=(DEPTS.find(d=>d.name===R.department)||{}).hod;
     body=`
 <div class="card"><h2>${ico('general',26)}A. Work details <small>Permit no. is given when you send</small></h2>
- <div class="row">
+ <div class="row top">
   <label>Initiator<div class="f ro">${esc(ME.name)} (${esc(roleName(ME))})</div></label>
   <label>Employee ID<input class="f" data-f="emp_id" value="${esc(R.emp_id)}"></label>
   <label>Contact number<input class="f" data-f="contact" value="${esc(R.contact)}" inputmode="tel"></label>
@@ -358,7 +366,7 @@ function renderRaise(){
   } else {
     const miss=SUBMIT_RES&&!SUBMIT_RES.ok?SUBMIT_RES:null;
     const row=(a,b)=>`<div>${a}</div><div>${b||'<span style="color:#a4161a">Not filled</span>'}</div>`;
-    body=`${miss?`<div class="msg err">${miss.error==='incomplete'?'Please complete these before sending:<ul>'+(miss.missing||[]).map(m=>'<li>'+esc(m)+'</li>').join('')+'</ul>':esc(miss.message||ERR[miss.error]||'Could not send.')}</div>`:''}
+    body=`${miss?`<div class="msg err">${miss.error==='incomplete'?'Please complete these before sending:<ul>'+(miss.missing||[]).map(m=>missTarget(m)?'<li><a class="ml" data-miss="'+esc(m)+'">'+esc(m)+' &rarr; go and fill</a></li>':'<li>'+esc(m)+'</li>').join('')+'</ul><div style="font-size:12px">Tap an item to go straight to it.</div>':esc(miss.message||ERR[miss.error]||'Could not send.')}</div>`:''}
 <div class="card"><h2>${ico('general',26)}Review <small>check the details, then send for approval</small></h2><div class="sum">
  ${row('Initiator',esc(ME.name))}${row('Department',esc(R.department))}${row('Location / machine',esc(R.location))}${row('Equipment ID',esc(R.equipment_id)||'-')}
  ${row('Contact',esc(R.contact))}${row('Reason and scope',esc(R.reason))}
@@ -373,23 +381,62 @@ function renderRaise(){
 }
 function roleName(m){return ({administrator:'Administrator',manager:'Manager',engineering:'Engineering',maintenance:'Maintenance',production:'Production',scm:'SCM',hr_admin:'HR',security:'Security',quality:'Quality',ceo:'CEO'})[m.role_id]||m.role_id||''}
 
+
+/* ---- show what is missing: red marks, and links that jump to the field ---- */
+const FORMITEM={competency:1,toolbox:2,jsa:7,loto:13,gas:15};
+function liveMissing(){
+  const m={};
+  if(!(R.department||'').trim())m.department=1;if(!(R.location||'').trim())m.location=1;if((R.reason||'').trim().length<5)m.reason=1;if(!(R.contact||'').trim())m.contact=1;
+  if(!(R.categories||[]).length)m.categories=1;if(!(R.personnel||[]).some(w=>(w.name||'').trim()))m.personnel=1;
+  const items={};
+  for(let i=1;i<=16;i++){const a=ans(i);if(!a)items[i]='Answer this check';else if(a==='notok')items[i]='NOT OK - correct it'}
+  Object.keys(FORMITEM).forEach(k=>{const i=FORMITEM[k];if(ans(i)!=='na'&&!formDone(k)&&!items[i])items[i]='Complete the form'});
+  const j=(R.forms||{}).jsa;if(j&&j.max_residual==='High'&&!(j.manager_note||'').trim()&&!items[7])items[7]='Manager note needed';
+  return {m,items};
+}
+function missTarget(txt){
+  const f={'Department':'department','Work location / machine':'location','Reason and scope of work':'reason','Contact':'contact'}[txt];
+  if(f)return {step:1,get:()=>document.querySelector('[data-f="'+f+'"]')};
+  if(txt==='Work category')return {step:1,get:()=>document.querySelector('.catgrid')};
+  if(txt==='Personnel')return {step:1,get:()=>$('addw')};
+  if(txt==='PPE')return {step:1,get:()=>$('ppebox')};
+  let x=txt.match(/^Checklist item (\d+)/),n=x?+x[1]:0;
+  if(!n){x=txt.match(/^Form not done: (\w+)/);n=x?FORMITEM[x[1]]:0}
+  if(!n&&/^High residual/.test(txt))n=7;
+  if(n)return {step:2,get:()=>{const b=document.querySelector('[data-a="'+n+'"][data-v="ok"]');return b?b.closest('.fi'):null}};
+  return null;
+}
+function goMiss(txt){const t=missTarget(txt);if(!t)return;R._att=R._att||{};R._att[1]=R._att[2]=true;STEP=t.step;render();
+  setTimeout(()=>{const e=t.get();if(!e)return;e.scrollIntoView({block:'center',behavior:'smooth'});e.classList.add('flash');setTimeout(()=>e.classList&&e.classList.remove('flash'),2100);if(/^(INPUT|SELECT|TEXTAREA)$/.test(e.tagName))setTimeout(()=>e.focus({preventScroll:true}),300)},60)}
+function markAll(){
+  if(PAGE!=='raise')return;const pg=$('page');if(!pg)return;R._att=R._att||{};R._touch=R._touch||{};const L=liveMissing();
+  if(STEP===1){
+    ['department','location','reason','contact'].forEach(k=>{const e=pg.querySelector('[data-f="'+k+'"]');if(!e)return;const lb=e.closest('label');if(lb)lb.classList.toggle('reqbad',!!(L.m[k]&&(R._att[1]||R._touch[k])))});
+    const cg=pg.querySelector('.catgrid');if(cg)cg.closest('.card').classList.toggle('cardbad',!!(L.m.categories&&R._att[1]));
+    const pt=$('addw');if(pt)pt.closest('.card').classList.toggle('cardbad',!!(L.m.personnel&&R._att[1]));
+  }
+  if(STEP===2){
+    for(let i=1;i<=16;i++){const b=pg.querySelector('[data-a="'+i+'"][data-v="ok"]');if(!b)continue;const row=b.closest('.fi'),nm=row.querySelector('.nm');const why=L.items[i];const on=!!(why&&R._att[2]);row.classList.toggle('fibad',on);if(nm){if(on)nm.setAttribute('data-why',why);else nm.removeAttribute('data-why')}}
+  }
+}
 function bindRaise(){
   const pg=$('page');
   if(STEP===2) bindF();
   const again=$('again'); if(again){again.onclick=()=>{R=blank();STEP=1;SUBMIT_RES=null;savedAt=null;dirty={};render()};return}
-  pg.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{STEP=+b.dataset.s;if(R.id||Object.keys(dirty).length){dirty.step=true;flush()}SUBMIT_RES=null;render();window.scrollTo(0,0)});
-  pg.querySelectorAll('[data-f]').forEach(e=>{const ev=e.tagName==='SELECT'?'change':'input';e.addEventListener(ev,()=>{R[e.dataset.f]=e.value;touch(e.dataset.f);if(e.dataset.f==='department')render()})});
+  pg.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{R._att=R._att||{};if(+b.dataset.s!==STEP)R._att[STEP]=true;STEP=+b.dataset.s;if(R.id||Object.keys(dirty).length){dirty.step=true;flush()}SUBMIT_RES=null;render();window.scrollTo(0,0)});
+  pg.querySelectorAll('[data-f]').forEach(e=>{const ev=e.tagName==='SELECT'?'change':'input';e.addEventListener(ev,()=>{R[e.dataset.f]=e.value;touch(e.dataset.f);if(e.dataset.f==='department'){R._touch=R._touch||{};R._touch.department=true;render()}else markAll()});e.addEventListener('blur',()=>{R._touch=R._touch||{};R._touch[e.dataset.f]=true;markAll()})});
   pg.querySelectorAll('[data-sp]').forEach(e=>e.addEventListener('input',()=>{R.specific=Object.assign({},R.specific,{[e.dataset.sp]:e.value});touch('specific')}));
-  pg.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const n=b.dataset.cat,i=R.categories.indexOf(n);i<0?R.categories.push(n):R.categories.splice(i,1);touch('categories');b.classList.toggle('on');stripe();const pb=$('ppebox');if(pb){pb.innerHTML=ppeHTML();bindPPE()}});
+  pg.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const n=b.dataset.cat,i=R.categories.indexOf(n);i<0?R.categories.push(n):R.categories.splice(i,1);touch('categories');b.classList.toggle('on');stripe();markAll();const pb=$('ppebox');if(pb){pb.innerHTML=ppeHTML();bindPPE()}});
   bindPPE();
   pg.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{const c=b.dataset.pt==='contractor';R.specific=Object.assign({},R.specific,{ptype:c?'contractor':'inhouse'});if(!c)R.contractor_company='';touch(['specific','contractor_company']);render()});
-  pg.querySelectorAll('[data-w]').forEach(e=>e.addEventListener('input',()=>{R.personnel[+e.dataset.w][e.dataset.wk]=e.value;R.persons_count=R.personnel.length;touch(['personnel','persons_count'])}));
+  pg.querySelectorAll('[data-w]').forEach(e=>e.addEventListener('input',()=>{R.personnel[+e.dataset.w][e.dataset.wk]=e.value;R.persons_count=R.personnel.length;touch(['personnel','persons_count']);markAll()}));
   pg.querySelectorAll('[data-wdel]').forEach(b=>b.onclick=()=>{R.personnel.splice(+b.dataset.wdel,1);R.persons_count=R.personnel.length;touch(['personnel','persons_count']);render()});
   const aw=$('addw'); if(aw) aw.onclick=()=>{R.personnel.push({name:'',note:''});R.persons_count=R.personnel.length;touch(['personnel','persons_count']);render();const ins=document.querySelectorAll('[data-wk="name"]');ins[ins.length-1]&&ins[ins.length-1].focus()};
   const dc=$('disc'); if(dc) dc.onclick=()=>ask('Discard this draft?','The draft will be removed from My drafts.','Discard',async()=>{
     try{await rpc('ptw_discard',{p_id:R.id})}catch(e){toast(e.message);return}
     R=blank();STEP=1;dirty={};savedAt=null;await loadDrafts();refreshNav();render();toast('Draft discarded.')});
   const sd=$('send'); if(sd) sd.onclick=async()=>{
+    R._att=R._att||{};R._att[1]=R._att[2]=true;
     if(!R.id){ SUBMIT_RES={ok:false,error:'incomplete',missing:['Department','Work location / machine','Reason and scope of work','Contact','Work category','Personnel','PPE']}; render(); return }
     sd.disabled=true; sd.textContent='Sending…';
     try{ await flush(); if(saveErr) throw new Error('Could not save your draft - check your internet and try again.');
@@ -398,6 +445,8 @@ function bindRaise(){
     }catch(e){ SUBMIT_RES={ok:false,message:e.message} }
     render(); window.scrollTo(0,0);
   };
+  pg.querySelectorAll('[data-miss]').forEach(a=>a.onclick=()=>goMiss(a.dataset.miss));
+  markAll();
 }
 
 /* ---------- My drafts ---------- */
