@@ -767,7 +767,7 @@ function flowHTML(g){
       {t:'Manager approval',n:hodDone?'Waiting for '+esc(mgrName):'Waiting for HOD first',s:hodDone?'cur':'todo',i:'3'},
       {t:'Time added',n:'+'+pend.hours+' h',s:'todo',i:'4'}])+'</div>';
   }
-  return `<div class="card"><h2>${ico('shield',26)}Approval flow <small>where this permit is now</small></h2>${out}</div>`;
+  return `<div class="card"><h2>${ico('shield',26)}Approval flow <small>${esc(p.permit_no||'')} &middot; where this permit is now</small></h2>${out}</div>`;
 }
 function renderDetail(){
   const g=DD,p=g.permit,ex=g.extensions||[],ev=g.events||[],r=myRoles(p),sp=p.specific||{};
@@ -799,6 +799,7 @@ function renderDetail(){
      ${can?`<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">${(pend.status==='pending_hod'&&r.hod)||(pend.status==='pending_manager'&&r.mgr)?'<button class="b" id="e-ap">Approve extension</button>':''}${pend.status==='pending_hod'&&r.mgr&&!r.hod?'<button class="b" id="e-ov">Approve extension for HOD</button>':''}<button class="b d" id="e-dn">Deny extension</button></div>`:''}</div>`;
   }
   const exDone=ex.filter(e=>e.status==='approved').reduce((s,e)=>s+e.hours,0);
+  if(DETAIL_FROM==='status')return `<div style="margin-bottom:10px"><button class="b l" id="back">&larr; Back to list</button></div>${flowHTML(g)}`;
   return `<div style="margin-bottom:10px"><button class="b l" id="back">&larr; Back to list</button></div>
  <div class="card"><h2>${ico('general',28)}Permit ${esc(p.permit_no||'')} ${stChip(p.status)} <small>${p.status==='active'?`<span class="left ${new Date(p.valid_until)-Date.now()<1800000?'warn':''}" id="leftt">${leftTxt(p.valid_until)}</span>`:''}</small></h2>
  <div class="sum">${row('Department',esc(p.department))}${row('Location / machine',esc(p.location)+(p.equipment_id?' ('+esc(p.equipment_id)+')':''))}${row('Reason and scope',esc(p.reason))}
