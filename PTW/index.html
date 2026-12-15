@@ -251,6 +251,9 @@ async function rpc(name,args,keepalive){
 }
 
 /* ================= state ================= */
+const OWN=d=>{const x=DEPTS.find(y=>y.name===d)||{};return (x.owners&&x.owners.length)?x.owners:(x.hod?[x.hod]:[])};
+const ARE=(sp)=>{const o=[];(Array.isArray((sp||{}).areas)?sp.areas:[]).forEach(d=>{const a=((sp.areas_hod||{})[d]);const L=Array.isArray(a)?a:(a?[a]:OWN(d));(L.length?L:['']).forEach(h=>o.push({d,h}))});return o};
+const OWNX=(p)=>{const L=OWN(p&&p.department),h=p&&p.hod_name;return L.filter(n=>n!==h&&n!==(DEPTS.find(y=>y.name===(p||{}).department)||{}).hod)};
 let ME=null,DEPTS=[],PAGE='raise',STEP=1,SUBMIT_RES=null,DRAFTS=[];
 const blank=()=>({id:null,step:1,department:'',location:'',equipment_id:'',contact:'',emp_id:'',reason:'',categories:[],ppe:[],personnel:[],contractor_company:'',persons_count:null,checklist:{},forms:{},controls:{},specific:{}});
 let R=blank();
@@ -339,6 +342,8 @@ function renderRaise(){
   <label>Start / valid until<div class="f ro">Set at final approval (+6 h)</div></label>
  </div>
  <div class="mut" style="margin-top:8px">${R.department?(hod?'Area owner / HOD for '+esc(R.department)+': <b>'+esc(hod)+'</b>':'No HOD is set for '+esc(R.department)+'. The permit goes straight to the Manager.'):'Choose the department to see who approves.'}</div>
+ <div style="margin-top:12px"><b style="color:var(--gold2)">Other departments / area owners involved</b> <span class="mut">tick every department affected by this work. Each HOD / area owner is added to the signature box.</span>
+  <div class="catgrid" id="areagrid" style="margin-top:8px">${DEPTS.filter(d=>d.name!==R.department).map(d=>`<button type="button" class="chip ${(sup.areas||[]).includes(d.name)?'on':''}" data-area="${esc(d.name)}"><span style="text-align:left">${esc(d.name)}<small style="display:block;font-weight:400;opacity:.85;font-size:11.5px">${OWN(d.name).length?esc(OWN(d.name).join(', ')):'HOD not set'}</small></span></button>`).join('')}</div></div>
  <div style="margin-top:10px"><label>Reason and scope of work<textarea class="f" data-f="reason" placeholder="What work, where, and why">${esc(R.reason)}</textarea></label></div>
 </div>
 <div class="card"><h2>${ico('warn',26)}B. Work category <small>tick all that apply - the permit shows a stripe in each colour</small></h2>
@@ -427,6 +432,7 @@ function bindRaise(){
   pg.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{R._att=R._att||{};if(+b.dataset.s!==STEP)R._att[STEP]=true;STEP=+b.dataset.s;if(R.id||Object.keys(dirty).length){dirty.step=true;flush()}SUBMIT_RES=null;render();window.scrollTo(0,0)});
   pg.querySelectorAll('[data-f]').forEach(e=>{const ev=e.tagName==='SELECT'?'change':'input';e.addEventListener(ev,()=>{R[e.dataset.f]=e.value;touch(e.dataset.f);if(e.dataset.f==='department'){R._touch=R._touch||{};R._touch.department=true;render()}else markAll()});e.addEventListener('blur',()=>{R._touch=R._touch||{};R._touch[e.dataset.f]=true;markAll()})});
   pg.querySelectorAll('[data-sp]').forEach(e=>e.addEventListener('input',()=>{R.specific=Object.assign({},R.specific,{[e.dataset.sp]:e.value});touch('specific')}));
+  pg.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{const n=b.dataset.area,cur=(R.specific&&R.specific.areas)||[],i=cur.indexOf(n),nx=i<0?cur.concat([n]):cur.filter(x=>x!==n);const hm={};nx.forEach(d=>{hm[d]=OWN(d)});R.specific=Object.assign({},R.specific,{areas:nx,areas_hod:hm});touch('specific');b.classList.toggle('on')});
   pg.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const n=b.dataset.cat,i=R.categories.indexOf(n);i<0?R.categories.push(n):R.categories.splice(i,1);touch('categories');b.classList.toggle('on');stripe();markAll();const pb=$('ppebox');if(pb){pb.innerHTML=ppeHTML();bindPPE()}});
   bindPPE();
   pg.querySelectorAll('[data-pt]').forEach(b=>b.onclick=()=>{const c=b.dataset.pt==='contractor';R.specific=Object.assign({},R.specific,{ptype:c?'contractor':'inhouse'});if(!c)R.contractor_company='';touch(['specific','contractor_company']);render()});
@@ -827,6 +833,8 @@ function renderDetail(){
   <div class="sig"><div><b>Persons on job (${(p.personnel||[]).length})</b>${esc(workers||'-')}</div></div></div>
  <div class="card"><h2>${ico('shield',26)}Permit issuer</h2>
   <div class="sig"><div><b>Area owner / HOD</b>${esc(p.hod_name||g.hod||'Not set')}</div><div>${hodTxt}</div></div>
+  ${OWNX(p).map(n=>`<div class="sig"><div><b>Area owner - ${esc(p.department)}</b>${esc(n)}</div><div><span class="w">Signature required</span></div></div>`).join('')}
+  ${ARE(sp).map(x=>`<div class="sig"><div><b>Area owner / HOD - ${esc(x.d)}</b>${esc(x.h||'Not set')}</div><div><span class="w">Signature required</span></div></div>`).join('')}
   <div class="sig"><div><b>Safety co-ordinator / Manager</b>${esc(p.mgr_name||'Manager')}</div><div>${mgrTxt}</div></div></div></div>
  ${extBlk}
  <div class="card"><h2>${ico('usercheck',26)}Safety checks</h2><table><thead><tr><th>#</th><th>Check</th><th>Answer</th><th>Form</th><th>Notes</th></tr></thead><tbody>${clist}</tbody></table></div>
@@ -899,6 +907,8 @@ function pdfHTML(g){
    <tr><td>Initiator</td><td>${esc(p.created_by_name||p.created_by)}</td><td>${dec('RAISED')}</td><td>${D(p.submitted_at)}</td><td>${sgl}</td></tr>
    <tr><td>HOD (Initiator)</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
    <tr><td>Work Area HOD / Owner</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
+   ${OWNX(p).map(n=>`<tr><td>Area Owner - ${esc(p.department)}</td><td>${esc(n)}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>`).join('')}
+   ${ARE(sp).map(x=>`<tr><td>Area Owner / HOD - ${esc(x.d)}</td><td>${esc(x.h||'Not set')}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>`).join('')}
    <tr><td>Safety Coordinator</td><td>${esc(p.mgr_name||'Manager')}</td><td>${mgrC}</td><td>${D(p.mgr_at)}</td><td>${sgl}</td></tr>
    ${p.override_by?`<tr><td colspan="4">Approved for the HOD by ${esc(p.override_by)}. Reason: ${esc(p.override_reason||'')}</td></tr>`:''}${p.status==='denied'?`<tr><td colspan="4">Denied by ${esc(p.denied_by||'')}. Reason: ${esc(p.deny_reason||'')}</td></tr>`:''}</table>`;
   const exTbl=ex.length?sec('TIME EXTENSIONS',`<table class="gt"><tr><th>#</th><th>Extended by</th><th>New valid until</th><th>Reason</th><th>Approved by (HOD / Manager)</th></tr>${ex.map(e=>`<tr><td>${e.seq}</td><td>${e.hours} h</td><td>${D(e.new_valid_until)}</td><td>${esc(e.reason||'')}</td><td>${esc(e.hod_name||'-')} / ${esc(e.mgr_name||'-')}${e.override_by?' (for HOD: '+esc(e.override_reason||'')+')':''}</td></tr>`).join('')}</table>`):'';
