@@ -251,6 +251,8 @@ async function rpc(name,args,keepalive){
 }
 
 /* ================= state ================= */
+const INIH=role=>{const x=DEPTS.find(d=>d.role===role)||DEPTS.find(d=>d.role==='hr_admin');return x?(x.hod||''):null};
+const INID=role=>DEPTS.some(d=>d.role===role);
 const OWN=d=>{const x=DEPTS.find(y=>y.name===d)||{};return (x.owners&&x.owners.length)?x.owners:(x.hod?[x.hod]:[])};
 const ARE=(sp)=>{const o=[];(Array.isArray((sp||{}).areas)?sp.areas:[]).forEach(d=>{const a=((sp.areas_hod||{})[d]);const L=Array.isArray(a)?a:(a?[a]:OWN(d));(L.length?L:['']).forEach(h=>o.push({d,h}))});return o};
 const OWNX=(p)=>{const L=OWN(p&&p.department),h=p&&p.hod_name;return L.filter(n=>n!==h&&n!==(DEPTS.find(y=>y.name===(p||{}).department)||{}).hod)};
@@ -328,7 +330,7 @@ function renderRaise(){
   const banner=`<div class="banner"><span>Your draft is saved automatically. You can close this page and continue later from My drafts.</span>${R.id?'<button class="b l" id="disc">Discard draft</button>':''}</div>`;
   let body='';
   if(STEP===1){
-    const dsel=`<select class="f" data-f="department"><option value="">Select department</option>${DEPTS.map(d=>`<option ${R.department===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select>`;
+    const dsel=`<select class="f" data-f="department"><option value="">Select the department of the work location</option>${DEPTS.map(d=>`<option ${R.department===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select>`;
     const hod=(DEPTS.find(d=>d.name===R.department)||{}).hod;
     body=`
 <div class="card"><h2>${ico('general',26)}A. Work details <small>Permit no. is given when you send</small></h2>
@@ -336,12 +338,12 @@ function renderRaise(){
   <label>Initiator<div class="f ro">${esc(ME.name)} (${esc(roleName(ME))})</div></label>
   <label>Employee ID<input class="f" data-f="emp_id" value="${esc(R.emp_id)}"></label>
   <label>Contact number<input class="f" data-f="contact" value="${esc(R.contact)}" inputmode="tel"></label>
-  <label>Department${dsel}</label>
+  <label>Work location department${dsel}</label>
   <label>Work location / machine<input class="f" data-f="location" value="${esc(R.location)}"></label>
   <label>Equipment ID<input class="f" data-f="equipment_id" value="${esc(R.equipment_id)}"></label>
   <label>Start / valid until<div class="f ro">Set at final approval (+6 h)</div></label>
  </div>
- <div class="mut" style="margin-top:8px">${R.department?(hod?'Area owner / HOD for '+esc(R.department)+': <b>'+esc(hod)+'</b>':'No HOD is set for '+esc(R.department)+'. The permit goes straight to the Manager.'):'Choose the department to see who approves.'}</div>
+ <div class="mut" style="margin-top:8px">${INID(ME.role_id)?'Your department: <b>'+esc(roleName(ME))+'</b>':'You have no department, so the HR HOD signs for you'}${INIH(ME.role_id)?' - your HOD: <b>'+esc(INIH(ME.role_id))+'</b>':''} (taken from your login). <br>${R.department?(hod?'Area owner / HOD for the work location ('+esc(R.department)+'): <b>'+esc(hod)+'</b>':'No HOD is set for '+esc(R.department)+'. The permit goes straight to the Manager.'):'Choose the department where the work will be done to see its area owner.'}</div>
  <div style="margin-top:12px"><b style="color:var(--gold2)">Other departments / area owners involved</b> <span class="mut">tick every department affected by this work. Each HOD / area owner is added to the signature box.</span>
   <div class="catgrid" id="areagrid" style="margin-top:8px">${DEPTS.filter(d=>d.name!==R.department).map(d=>`<button type="button" class="chip ${(sup.areas||[]).includes(d.name)?'on':''}" data-area="${esc(d.name)}"><span style="text-align:left">${esc(d.name)}<small style="display:block;font-weight:400;opacity:.85;font-size:11.5px">${OWN(d.name).length?esc(OWN(d.name).join(', ')):'HOD not set'}</small></span></button>`).join('')}</div></div>
  <div style="margin-top:10px"><label>Reason and scope of work<textarea class="f" data-f="reason" placeholder="What work, where, and why">${esc(R.reason)}</textarea></label></div>
@@ -832,7 +834,8 @@ function renderDetail(){
   <div class="sig"><div><b>Work supervisor</b>${esc(sp.supervisor||'-')} ${sp.supervisor_contact?'('+esc(sp.supervisor_contact)+')':''}</div><div>${sp.ptype==='contractor'?'Contractor: '+esc(p.contractor_company||''):'In-house'}</div></div>
   <div class="sig"><div><b>Persons on job (${(p.personnel||[]).length})</b>${esc(workers||'-')}</div></div></div>
  <div class="card"><h2>${ico('shield',26)}Permit issuer</h2>
-  <div class="sig"><div><b>Area owner / HOD</b>${esc(p.hod_name||g.hod||'Not set')}</div><div>${hodTxt}</div></div>
+  <div class="sig"><div><b>Initiator's HOD${INID(p.created_by_role)?'':' (HR HOD, initiator has no department)'}</b>${esc(INIH(p.created_by_role)||'-')}</div><div><span class="w">Signature required</span></div></div>
+  <div class="sig"><div><b>Area owner / HOD - work location${p.department?' ('+esc(p.department)+')':''}</b>${esc(p.hod_name||g.hod||'Not set')}</div><div>${hodTxt}</div></div>
   ${OWNX(p).map(n=>`<div class="sig"><div><b>Area owner - ${esc(p.department)}</b>${esc(n)}</div><div><span class="w">Signature required</span></div></div>`).join('')}
   ${ARE(sp).map(x=>`<div class="sig"><div><b>Area owner / HOD - ${esc(x.d)}</b>${esc(x.h||'Not set')}</div><div><span class="w">Signature required</span></div></div>`).join('')}
   <div class="sig"><div><b>Safety co-ordinator / Manager</b>${esc(p.mgr_name||'Manager')}</div><div>${mgrTxt}</div></div></div></div>
@@ -905,8 +908,8 @@ function pdfHTML(g){
   const hodNm=esc(p.hod_name||g.hod||'Not set'),sgl='<div style="height:26px;border-bottom:1px solid #6b7690"></div>';
   const apTbl=`<table class="gt"><tr><th style="width:24%">Signature of</th><th>Name</th><th>Decision</th><th>Date and time</th><th style="width:20%">Signature</th></tr>
    <tr><td>Initiator</td><td>${esc(p.created_by_name||p.created_by)}</td><td>${dec('RAISED')}</td><td>${D(p.submitted_at)}</td><td>${sgl}</td></tr>
-   <tr><td>HOD (Initiator)</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
-   <tr><td>Work Area HOD / Owner</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
+   <tr><td>HOD (Initiator's department)</td><td>${esc(INIH(p.created_by_role)||'-')}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>
+   <tr><td>Work Area HOD / Owner${p.department?' - '+esc(p.department):''}</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
    ${OWNX(p).map(n=>`<tr><td>Area Owner - ${esc(p.department)}</td><td>${esc(n)}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>`).join('')}
    ${ARE(sp).map(x=>`<tr><td>Area Owner / HOD - ${esc(x.d)}</td><td>${esc(x.h||'Not set')}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>`).join('')}
    <tr><td>Safety Coordinator</td><td>${esc(p.mgr_name||'Manager')}</td><td>${mgrC}</td><td>${D(p.mgr_at)}</td><td>${sgl}</td></tr>
