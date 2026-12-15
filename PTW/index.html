@@ -250,6 +250,14 @@ async function rpc(name,args,keepalive){
 }
 
 /* ================= state ================= */
+const AREAS=()=>DEPTS.map(d=>d.name.replace(/ Team$/,'')+' Area');
+function deptSel(){return (R._dOther||(R.department&&!DEPTS.some(d=>d.name===R.department)))?'__o':(R.department||'')}
+function locState(){
+  if(R._la===undefined){const l=(R.location||'').trim(),A=AREAS();let a='',m='';
+    if(l){const hit=A.find(x=>l===x||l.startsWith(x+' - '));if(hit){a=hit;m=l.slice(hit.length).replace(/^ - /,'')}else{a='__o';m=l}}
+    R._la=a;R._lm=m}
+  return {a:R._la,m:R._lm||''}}
+function setLoc(){const m=(R._lm||'').trim();R.location=R._la==='__o'?m:(R._la?R._la+(m?' - '+m:''):'');touch('location')}
 const INIH=role=>{const x=DEPTS.find(d=>d.role===role)||DEPTS.find(d=>d.role==='hr_admin');return x?(x.hod||''):null};
 const INID=role=>DEPTS.some(d=>d.role===role);
 const OWN=d=>{const x=DEPTS.find(y=>y.name===d)||{};return (x.owners&&x.owners.length)?x.owners:(x.hod?[x.hod]:[])};
@@ -329,7 +337,9 @@ function renderRaise(){
   const banner=`<div class="banner"><span>Your draft is saved automatically. You can close this page and continue later from My drafts.</span>${R.id?'<button class="b l" id="disc">Discard draft</button>':''}</div>`;
   let body='';
   if(STEP===1){
-    const dsel=`<select class="f" data-f="department"><option value="">Select the department of the work location</option>${DEPTS.map(d=>`<option ${R.department===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}</select>`;
+    const dS=deptSel(),lS=locState();
+    const dsel=`<select class="f" data-dsel data-m="department"><option value="">Select the department of the work location</option>${DEPTS.map(d=>`<option ${dS===d.name?'selected':''}>${esc(d.name)}</option>`).join('')}<option value="__o" ${dS==='__o'?'selected':''}>Other (type manually)</option></select>${dS==='__o'?`<input class="f" data-dt data-m="department" placeholder="Type the department name" value="${esc(R.department)}" style="margin-top:6px">`:''}`;
+    const lsel=`<select class="f" data-lsel data-m="location"><option value="">Select the work area</option>${AREAS().map(a=>`<option ${lS.a===a?'selected':''}>${esc(a)}</option>`).join('')}<option value="__o" ${lS.a==='__o'?'selected':''}>Other (type manually)</option></select>${lS.a?`<input class="f" data-lm data-m="location" placeholder="${lS.a==='__o'?'Type the work location':'Machine / exact spot (optional), e.g. Slitter 2'}" value="${esc(lS.m)}" style="margin-top:6px">`:''}`;
     const hod=(DEPTS.find(d=>d.name===R.department)||{}).hod;
     body=`
 <div class="card"><h2>${ico('general',26)}A. Work details <small>Permit no. is given when you send</small></h2>
@@ -338,7 +348,7 @@ function renderRaise(){
   <label>Employee ID<input class="f" data-f="emp_id" value="${esc(R.emp_id)}"></label>
   <label>Contact number<input class="f" data-f="contact" value="${esc(R.contact)}" inputmode="tel"></label>
   <label>Work location department${dsel}</label>
-  <label>Work location / machine<input class="f" data-f="location" value="${esc(R.location)}"></label>
+  <label>Work location / machine${lsel}</label>
   <label>Equipment ID<input class="f" data-f="equipment_id" value="${esc(R.equipment_id)}"></label>
   <label>Start / valid until<div class="f ro">Set at final approval (+6 h)</div></label>
  </div>
@@ -403,7 +413,7 @@ function liveMissing(){
 }
 function missTarget(txt){
   const f={'Department':'department','Work location / machine':'location','Reason and scope of work':'reason','Contact':'contact'}[txt];
-  if(f)return {step:1,get:()=>document.querySelector('[data-f="'+f+'"]')};
+  if(f)return {step:1,get:()=>{const q=document.querySelectorAll('[data-f="'+f+'"],[data-m="'+f+'"]');return q[q.length-1]||null}};
   if(txt==='Work category')return {step:1,get:()=>document.querySelector('.catgrid')};
   if(txt==='Personnel')return {step:1,get:()=>$('addw')};
   if(txt==='PPE')return {step:1,get:()=>$('ppebox')};
@@ -418,7 +428,7 @@ function goMiss(txt){const t=missTarget(txt);if(!t)return;R._att=R._att||{};R._a
 function markAll(){
   if(PAGE!=='raise')return;const pg=$('page');if(!pg)return;R._att=R._att||{};R._touch=R._touch||{};const L=liveMissing();
   if(STEP===1){
-    ['department','location','reason','contact'].forEach(k=>{const e=pg.querySelector('[data-f="'+k+'"]');if(!e)return;const lb=e.closest('label');if(lb)lb.classList.toggle('reqbad',!!(L.m[k]&&(R._att[1]||R._touch[k])))});
+    ['department','location','reason','contact'].forEach(k=>{const e=pg.querySelector('[data-f="'+k+'"],[data-m="'+k+'"]');if(!e)return;const lb=e.closest('label');if(lb)lb.classList.toggle('reqbad',!!(L.m[k]&&(R._att[1]||R._touch[k])))});
     const cg=pg.querySelector('.catgrid');if(cg)cg.closest('.card').classList.toggle('cardbad',!!(L.m.categories&&R._att[1]));
     const pt=$('addw');if(pt)pt.closest('.card').classList.toggle('cardbad',!!(L.m.personnel&&R._att[1]));
   }
@@ -432,6 +442,12 @@ function bindRaise(){
   const again=$('again'); if(again){again.onclick=()=>{R=blank();STEP=1;SUBMIT_RES=null;savedAt=null;dirty={};render()};return}
   pg.querySelectorAll('[data-s]').forEach(b=>b.onclick=async()=>{R._att=R._att||{};if(+b.dataset.s!==STEP)R._att[STEP]=true;STEP=+b.dataset.s;if(R.id||Object.keys(dirty).length){dirty.step=true;flush()}SUBMIT_RES=null;render();window.scrollTo(0,0)});
   pg.querySelectorAll('[data-f]').forEach(e=>{const ev=e.tagName==='SELECT'?'change':'input';e.addEventListener(ev,()=>{R[e.dataset.f]=e.value;touch(e.dataset.f);if(e.dataset.f==='department'){R._touch=R._touch||{};R._touch.department=true;const nm=v=>v?v.replace(/ Team$/,'')+' Area':'';if(!R.location||R.location===R._autoLoc){R.location=nm(e.value);R._autoLoc=R.location;touch('location')}render()}else markAll()});e.addEventListener('blur',()=>{R._touch=R._touch||{};R._touch[e.dataset.f]=true;markAll()})});
+  pg.querySelectorAll('[data-dsel]').forEach(e=>e.addEventListener('change',()=>{const v=e.value;R._touch=R._touch||{};R._touch.department=true;
+    if(v==='__o'){R._dOther=true;R.department=''}else{R._dOther=false;R.department=v;const a=v?v.replace(/ Team$/,'')+' Area':'';const cur=locState();if(cur.a!=='__o'&&a){R._la=a;R._autoLa=a;setLoc()}}
+    touch('department');render();if(v==='__o'){const t=pg.querySelector('[data-dt]');t&&t.focus()}}));
+  pg.querySelectorAll('[data-dt]').forEach(e=>{e.addEventListener('input',()=>{R.department=e.value;touch('department');markAll()});e.addEventListener('blur',()=>{R._touch=R._touch||{};R._touch.department=true;markAll()})});
+  pg.querySelectorAll('[data-lsel]').forEach(e=>e.addEventListener('change',()=>{R._la=e.value;R._autoLa=undefined;if(!R._la)R._lm='';setLoc();R._touch=R._touch||{};R._touch.location=true;render();if(R._la){const t=pg.querySelector('[data-lm]');t&&t.focus()}}));
+  pg.querySelectorAll('[data-lm]').forEach(e=>{e.addEventListener('input',()=>{R._lm=e.value;setLoc();markAll()});e.addEventListener('blur',()=>{R._touch=R._touch||{};R._touch.location=true;markAll()})});
   pg.querySelectorAll('[data-sp]').forEach(e=>e.addEventListener('input',()=>{R.specific=Object.assign({},R.specific,{[e.dataset.sp]:e.value});touch('specific')}));
   pg.querySelectorAll('[data-area]').forEach(b=>b.onclick=()=>{const n=b.dataset.area,cur=(R.specific&&R.specific.areas)||[],i=cur.indexOf(n),nx=i<0?cur.concat([n]):cur.filter(x=>x!==n);const hm={};nx.forEach(d=>{hm[d]=OWN(d)});R.specific=Object.assign({},R.specific,{areas:nx,areas_hod:hm});touch('specific');b.classList.toggle('on')});
   pg.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{const n=b.dataset.cat,i=R.categories.indexOf(n);i<0?R.categories.push(n):R.categories.splice(i,1);touch('categories');b.classList.toggle('on');stripe();markAll();const pb=$('ppebox');if(pb){pb.innerHTML=ppeHTML();bindPPE()}});
