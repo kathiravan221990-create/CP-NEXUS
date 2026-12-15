@@ -898,19 +898,19 @@ function pdfHTML(g){
   const box=(on)=>`<span class="bx ${on?'on':''}"></span>`;
   // ---- page 1
   const catGrid=CATS.map(([n,c,i])=>{const on=(p.categories||[]).includes(n);return `<div class="cg ${on?'sel':''}"><span class="dt2" style="background:${c}"></span>${on?'':box(false)}<span class="ci">${ico(i,15,'vertical-align:middle')}</span>${esc(n)}${on?'<b class="tk">&#10003;</b>':''}</div>`}).join('');
-  const ppeGrid=PPE.map(([n,i])=>`<div class="cg">${box((p.ppe||[]).includes(n))}${ico(i,15,'margin:0 5px 0 4px;vertical-align:middle')}${esc(n)}</div>`).join('');
+  const ppeGrid=PPE.map(([n,i])=>{const on=(p.ppe||[]).includes(n);return `<div class="cg ${on?'sel':''}">${on?'':box(false)}${ico(i,15,'margin:0 5px 0 4px;vertical-align:middle')}${esc(n)}${on?'<b class="tk">&#10003;</b>':''}</div>`}).join('');
   const workers=(p.personnel||[]).filter(w=>w.name);
   const perTbl=`<table class="gt"><tr><th>Name</th><th>Company</th><th>Role</th><th>Note</th></tr>${sp.supervisor?`<tr><td>${esc(sp.supervisor)}</td><td>${esc(sp.ptype==='contractor'?(p.contractor_company||'Contractor'):'Classic Pack')}</td><td>Work supervisor</td><td>${esc(sp.supervisor_contact||'')}</td></tr>`:''}${workers.map(w=>`<tr><td>${esc(w.name)}</td><td>${esc(sp.ptype==='contractor'?(p.contractor_company||'Contractor'):'Classic Pack')}</td><td>Worker</td><td>${esc(w.note||'')}</td></tr>`).join('')||(sp.supervisor?'':'<tr><td colspan="4">-</td></tr>')}</table>`;
   const dec=(txt,cls)=>`<span class="dc ${cls||''}">${txt}</span>`;
-  const hodC=p.hod_at?(p.override_by?dec('APPROVED FOR HOD'):dec('APPROVED')):(p.status==='denied'&&p.denied_by&&!p.mgr_at?dec('DENIED','no'):dec('PENDING','wt'));
-  const mgrC=p.mgr_at?dec('APPROVED'):(p.status==='denied'?dec('DENIED','no'):dec('PENDING','wt'));
+  const hodC=p.hod_at?(p.override_by?dec('APPROVED FOR HOD'):dec('APPROVED')):(p.status==='denied'&&p.denied_by&&!p.mgr_at?dec('DENIED','no'):dec('NEED APPROVAL SIGNATURE','wt'));
+  const mgrC=p.mgr_at?dec('APPROVED'):(p.status==='denied'?dec('DENIED','no'):dec('NEED APPROVAL SIGNATURE','wt'));
   const hodNm=esc(p.hod_name||g.hod||'Not set'),sgl='<div style="height:26px;border-bottom:1px solid #6b7690"></div>';
   const apTbl=`<table class="gt"><tr><th style="width:24%">Signature of</th><th>Name</th><th>Decision</th><th>Date and time</th><th style="width:20%">Signature</th></tr>
    <tr><td>Initiator</td><td>${esc(p.created_by_name||p.created_by)}</td><td>${dec('RAISED')}</td><td>${D(p.submitted_at)}</td><td>${sgl}</td></tr>
-   <tr><td>HOD (Initiator's department)</td><td>${esc(INIH(p.created_by_role)||'-')}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>
+   <tr><td>HOD (Initiator's department)</td><td>${esc(INIH(p.created_by_role)||'-')}</td><td>${dec('NEED APPROVAL SIGNATURE','wt')}</td><td></td><td>${sgl}</td></tr>
    <tr><td>Work Area HOD / Owner${p.department?' - '+esc(p.department):''}</td><td>${hodNm}</td><td>${hodC}</td><td>${D(p.hod_at)}</td><td>${sgl}</td></tr>
-   ${OWNX(p).map(n=>`<tr><td>Area Owner - ${esc(p.department)}</td><td>${esc(n)}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>`).join('')}
-   ${ARE(sp).map(x=>`<tr><td>Area Owner / HOD - ${esc(x.d)}</td><td>${esc(x.h||'Not set')}</td><td>${dec('SIGN BELOW')}</td><td></td><td>${sgl}</td></tr>`).join('')}
+   ${OWNX(p).map(n=>`<tr><td>Area Owner - ${esc(p.department)}</td><td>${esc(n)}</td><td>${dec('NEED APPROVAL SIGNATURE','wt')}</td><td></td><td>${sgl}</td></tr>`).join('')}
+   ${ARE(sp).map(x=>`<tr><td>Area Owner / HOD - ${esc(x.d)}</td><td>${esc(x.h||'Not set')}</td><td>${dec('NEED APPROVAL SIGNATURE','wt')}</td><td></td><td>${sgl}</td></tr>`).join('')}
    <tr><td>Safety Coordinator</td><td>${esc(p.mgr_name||'Manager')}</td><td>${mgrC}</td><td>${D(p.mgr_at)}</td><td>${sgl}</td></tr>
    ${p.override_by?`<tr><td colspan="4">Approved for the HOD by ${esc(p.override_by)}. Reason: ${esc(p.override_reason||'')}</td></tr>`:''}${p.status==='denied'?`<tr><td colspan="4">Denied by ${esc(p.denied_by||'')}. Reason: ${esc(p.deny_reason||'')}</td></tr>`:''}</table>`;
   const exTbl=ex.length?sec('TIME EXTENSIONS',`<table class="gt"><tr><th>#</th><th>Extended by</th><th>New valid until</th><th>Reason</th><th>Approved by (HOD / Manager)</th></tr>${ex.map(e=>`<tr><td>${e.seq}</td><td>${e.hours} h</td><td>${D(e.new_valid_until)}</td><td>${esc(e.reason||'')}</td><td>${esc(e.hod_name||'-')} / ${esc(e.mgr_name||'-')}${e.override_by?' (for HOD: '+esc(e.override_reason||'')+')':''}</td></tr>`).join('')}</table>`):'';
