@@ -946,13 +946,14 @@ function pdfHTML(g){
     +grp('o','3. OTHER CHECKS - not needed for this job (shown as NA, listed for the record)',oth,true);
   let sn=0,so=0;mand.concat(prio).forEach(i=>{const a=(cl[i]||{}).ans;if(a==='notok')sn++;else if(!a)so++;else if(a==='ok'&&FITEMS[i][2]&&!(fm[FITEMS[i][2]]&&fm[FITEMS[i][2]].done))so++});
   const sres=sn?['STOP WORK','#b32017']:so?['ACTION REQUIRED','#d98a00']:['ACCEPTABLE','#0b6b3a'];
+  const legend=`<div class="lgn"><b>NOTE:</b> A dark tick (&#10003;) next to a work category, permit colour or PPE item means it is SELECTED for this permit. Unticked items are not selected. In the checklist: YES = checked and OK, NO = not OK (action required), NA = not applicable to this job.</div>`;
   const page1=`<div class="pg t">${hdr(1)}
    ${sec('A. WORK DETAILS',kv([['Initiator',esc(p.created_by_name||p.created_by)+(p.emp_id?' (ID '+esc(p.emp_id)+')':''),'Department',esc(p.department)],['Location / machine',esc(p.location)+(p.equipment_id?' ('+esc(p.equipment_id)+')':''),'Contact',esc(p.contact)],['Work description',esc(p.reason),'',''],['Started',D(p.started_at)||'Not started','Valid until',(D(p.valid_until)||'-')+(exH?' (extended by '+exH+' h)':'')]]).replace('<th>Work description</th><td>'+esc(p.reason)+'</td><th></th><td></td>','<th>Work description</th><td colspan="3"><div class="clamp">'+esc(p.reason)+'</div></td>').replace('<table class="kv">','<table class="kv cmp">'))}
    ${sec('B. WORK CATEGORY AND PERMIT COLOUR',`<div class="gr3 big">${catGrid}</div>`)}
    ${sec(perHead,perTbl)}
    ${sec('D. PPE REQUIRED',`<div class="gr4 big">${ppeGrid}</div>`)}
    <div class="sc scx">E. SAFETY CHECKLIST<span class="rsb" style="background:${sres[1]}">${sres[0]}</span></div><table class="ck2"><tr><th></th><th>CHECKPOINT</th><th class="c">YES</th><th class="c">NO</th><th class="c">NA</th><th>NOTES</th></tr>${chk}</table>
-   ${ftr}</div>`;
+   ${legend}${ftr}</div>`;
   // ---- page 2: category guide and signatures
   const gcard=n=>{const c=CATS.find(x=>x[0]===n),G=GUIDE[n]||['',[]],on=cats.includes(n);
     return `<div class="c4${on?' on':''}"><div class="l4">${on?'<em>&#10004; THIS PERMIT</em>':''}<span>${ico(c[2],52)}</span><b>${esc(n)}</b><i style="background:${c[1]}"></i></div><div class="r4"><h6>${esc(G[0])}</h6><ul>${G[1].slice(0,4).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`};
@@ -1000,9 +1001,10 @@ function pdfHTML(g){
   .al{border:1px solid #9aa5b8;padding:5px 8px}.ck td{padding:2px 6px}.ck .gh td{background:#e8eefc;font-weight:800;font-size:10px}.ck .c{text-align:center;font-weight:800}.ck .c.g{background:#c9efd8;color:#0b6b3a}.ck .c.r{background:#ffd0d0;color:#a4161a}.ck .c.n{background:#e5e9f5}.it{font-size:10.5px}
   .rs{display:flex;gap:8px;margin:8px 0}.rs span{flex:1;text-align:center;color:#fff;font-weight:800;padding:5px;opacity:.3;letter-spacing:.5px;font-size:10px}.rs span.on{opacity:1}
   .mu{color:#555}.sg{padding:12px 6px}.fnote{margin-top:8px;padding:6px 8px;border:1px solid #9aa5b8;background:#f6f8fd}
+  .lgn{position:absolute;left:12mm;right:12mm;bottom:17mm;font-size:9.5px;color:#333;background:#f3f5f9;border:1px solid #c9d1e0;border-radius:4px;padding:4px 8px;line-height:1.35}.lgn b{color:#0b2250}
   .ft{position:absolute;left:12mm;right:12mm;bottom:8mm;display:flex;align-items:center;gap:10px;border-top:2px solid #0b2250;padding-top:5px;font-size:9.5px;color:#444}.ft img{height:34px}.ft span{flex:1}.ft b{color:#b32017;letter-spacing:1.5px;font-size:11px}
 
-  .t{padding:9mm 12mm 20mm}.t .hd{padding-bottom:5px}.t .lg{height:34px}.t .ti h1{font-size:20px}.t .bar{margin:5px 0 6px}.t .sc{margin-top:6px}
+  .t{padding:9mm 12mm 20mm}.t .hd{padding-bottom:5px}.t .lg{height:56px;margin:-6px 0 -4px}.t .ti h1{font-size:20px}.t .bar{margin:5px 0 6px}.t .sc{margin-top:6px}
   .cmp th,.cmp td{font-size:9.2px;padding:1.5px 5px}.cmp th{width:auto}.kv.cmp th{width:15%}
   .clamp3{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}.clamp4{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}.clsg{display:grid;grid-template-columns:1fr 1fr;gap:22px;padding-top:8px}.clsg>div{font-size:9px;color:#333}.clsg .cl{display:block;border-bottom:1px solid #111;height:7mm;margin-bottom:2px}.t .al{padding:3px 8px;font-size:9.4px}
   .nw{white-space:nowrap}.clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
