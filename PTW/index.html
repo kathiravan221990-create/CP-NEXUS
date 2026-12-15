@@ -926,8 +926,8 @@ function pdfHTML(g){
   const perTbl=`<table class="gt cmp"><tr><th style="width:15%">Supervisor</th><td>${esc(sp.supervisor||'-')}</td><th style="width:9%">Company</th><td>${esc(coName)}</td><th style="width:9%">Contact</th><td>${esc(sp.supervisor_contact||'-')}</td></tr><tr><th>Workers (${workers.length})</th><td colspan="5"><div class="clamp4">${wTxt}</div></td></tr></table>`;
   const perHead='C. PERSONNEL';
   const dec=(txt,cls)=>`<span class="dc ${cls||''}">${txt}</span>`;
-  const hodC=p.hod_at?(p.override_by?dec('APPROVED FOR HOD'):dec('APPROVED')):(p.status==='denied'&&p.denied_by&&!p.mgr_at?dec('DENIED','no'):dec('NEED APPROVAL SIGNATURE','wt'));
-  const mgrC=p.mgr_at?dec('APPROVED'):(p.status==='denied'?dec('DENIED','no'):dec('NEED APPROVAL SIGNATURE','wt'));
+  const hodC=p.hod_at?(p.override_by?dec('APPROVED FOR HOD'):dec('APPROVED')):(p.status==='denied'&&p.denied_by&&!p.mgr_at?dec('DENIED','no'):'');
+  const mgrC=p.mgr_at?dec('APPROVED'):(p.status==='denied'?dec('DENIED','no'):'');
   const hodNm=esc(p.hod_name||g.hod||'Not set');
   // checklist: mandatory, priority for this job, other
   const cats=p.categories||[];
@@ -963,7 +963,7 @@ function pdfHTML(g){
   if(inih&&inih!==(p.hod_name||g.hod))othL.push([inih,'Initiator\'s department']);
   OWNX(p).forEach(n=>othL.push([n,'Area Owner - '+(p.department||'')]));
   ARE(sp).forEach(x=>othL.push([x.h||'Not set',x.d]));
-  const othHTML=othL.length?`<div class="sl2 oth"><div class="ln"></div><b>Other HODs / Area Owners</b>${othL.map(([n,d])=>`<span>${esc(n)} - ${esc(d)}</span>`).join('')}<div class="dd">${dec('NEED APPROVAL SIGNATURE','wt')}</div></div>`:'';
+  const othHTML=`<div class="sl2 oth"><div class="ln"></div><b>Other HODs (if applicable)</b><small>Sign above the line</small></div>`;
   const notes=(p.override_by?`Approved for the HOD by ${esc(p.override_by)}. Reason: ${esc(p.override_reason||'')}. `:'')+(p.status==='denied'?`Denied by ${esc(p.denied_by||'')}. Reason: ${esc(p.deny_reason||'')}`:'');
   const toolsShort=((tOn.length?'Inspected: '+tOn.join('; ')+'. ':'')+(((cl[6]||{}).tools_other||'').trim()?'Other: '+(cl[6].tools_other||'').trim()+'. ':''))||'None recorded.';
   const closureP=sec('G. CLOSURE - TO BE SIGNED WHEN THE WORK ENDS',`<table class="kv cmp"><tr><th>Outcome</th><td>${[['closed','Closed'],['suspended','Suspended'],['cancelled','Cancelled'],['auto_closed','Auto-closed (expired)']].map(([v,l])=>`${box(oc===v||(v==='closed'&&oc==='closed_after_expiry'))} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${oc?` <span class="mu">on ${D(p.closed_at)} by ${esc(p.closed_by||'system')}</span>`:''}</td></tr>
@@ -973,7 +973,7 @@ function pdfHTML(g){
    ${sec('F. WORK CATEGORY GUIDE - MOST IMPORTANT THINGS FOR EVERY CATEGORY',`<div class="g4">${CATS.map(([n])=>gcard(n)).join('')}</div>`)}
    ${sec('TOOLS INSPECTED (checklist item 6)',`<div class="al clamp3">${esc(toolsShort)}</div>`)}
    <div class="bot">${notes?`<div class="snote">${notes}</div>`:''}
-   <div class="sig2${othL.length?'':' s3'}">${sgn('Initiator',esc(p.created_by_name||p.created_by),esc(p.department||''),dec('RAISED')+(p.submitted_at?' '+D(p.submitted_at):''))}${sgn('Work Location Area Owner / HOD',hodNm,esc(p.department||''),hodC+(p.hod_at?' '+D(p.hod_at):''))}${sgn('Safety Co-ordinator',esc(p.mgr_name||'Manager'),'',mgrC+(p.mgr_at?' '+D(p.mgr_at):''))}${othHTML}</div>
+   <div class="sig2">${sgn('Initiator',esc(p.created_by_name||p.created_by),esc(p.department||''),dec('RAISED')+(p.submitted_at?' '+D(p.submitted_at):''))}${sgn('Work Location Area Owner / HOD',hodNm,esc(p.department||''),hodC+(p.hod_at?' '+D(p.hod_at):''))}${sgn('Safety Co-ordinator',esc(p.mgr_name||'Manager'),'',mgrC+(p.mgr_at?' '+D(p.mgr_at):''))}${othHTML}</div>
    ${closureP}</div>
    ${ftr}</div>`;
   // ---- annex (only when needed): more people, time extensions, closure record
@@ -1016,7 +1016,7 @@ function pdfHTML(g){
   .l4{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;border-right:1px solid #c9d2e6;padding:3px;text-align:center;background:#f7f9fd}.l4 b{font-size:10.5px;line-height:1.15;color:#0b2250;margin-top:4px}.l4 i{display:block;height:5px;width:44px;border-radius:3px;margin-top:4px;border:1px solid #9aa5b8}.l4 em{position:absolute;top:2px;left:2px;right:2px;font-style:normal;font-size:7px;font-weight:800;color:#fff;background:#0b2250;padding:1px 2px;border-radius:2px}
   .r4{padding:4px 6px}.r4 h6{margin:0 0 2px;font-size:9.6px;line-height:1.2;color:#7a1d1d}.r4 ul{margin:0;padding-left:12px;font-size:9.4px;line-height:1.19}.r4 li{margin-bottom:1.5px}
   .bot{position:absolute;left:12mm;right:12mm;bottom:17mm}.sig2{display:grid;margin-bottom:2mm;grid-template-columns:1fr 1fr 1fr 1.35fr;gap:22px}.sig2.s3{grid-template-columns:1fr 1fr 1fr}
-  .sl2{display:flex;flex-direction:column}.sl2 .ln{border-bottom:1px solid #111;height:13mm}.sl2 b{font-size:10.5px;color:#0b2250;margin-top:3px}.sl2 span{font-size:9.5px;font-weight:700}.sl2 small{font-size:8.5px;color:#444}.sl2 .dd{margin-top:2px;font-size:8.5px}.sl2.oth span{font-weight:600;font-size:9px}
+  .sl2{display:flex;flex-direction:column}.sl2 .ln{border-bottom:1px solid #111;height:19mm}.sl2 b{font-size:10.5px;color:#0b2250;margin-top:3px}.sl2 span{font-size:9.5px;font-weight:700}.sl2 small{font-size:8.5px;color:#444}.sl2 .dd{margin-top:2px;font-size:8.5px}.sl2.oth span{font-weight:600;font-size:9px}
   .snote{margin-bottom:2mm;font-size:9px;border:1px solid #9aa5b8;background:#f6f8fd;padding:3px 7px}
   @media print{body{background:#fff}.pg{margin:0}}`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(p.permit_no||'Permit')}</title><style>${css}</style></head><body>${page1}${page2}${annex}${formPages}<script>window.onload=function(){setTimeout(function(){if(location.hash!=='#nopr')window.print()},500)}<\/script></body></html>`;
