@@ -904,7 +904,7 @@ function pdfHTML(g){
   const dec=(txt,cls)=>`<span class="dc ${cls||''}">${txt}</span>`;
   const hodC=p.hod_at?(p.override_by?dec('APPROVED FOR HOD'):dec('APPROVED')):(p.status==='denied'&&p.denied_by&&!p.mgr_at?dec('DENIED','no'):dec('NEED APPROVAL SIGNATURE','wt'));
   const mgrC=p.mgr_at?dec('APPROVED'):(p.status==='denied'?dec('DENIED','no'):dec('NEED APPROVAL SIGNATURE','wt'));
-  const hodNm=esc(p.hod_name||g.hod||'Not set'),sgl='<div style="height:26px;border-bottom:1px solid #6b7690"></div>';
+  const hodNm=esc(p.hod_name||g.hod||'Not set'),sgl='<div style="height:26px"></div>';
   const apTbl=`<table class="gt"><tr><th style="width:24%">Signature of</th><th>Name</th><th>Decision</th><th>Date and time</th><th style="width:20%">Signature</th></tr>
    <tr><td>Initiator</td><td>${esc(p.created_by_name||p.created_by)}</td><td>${dec('RAISED')}</td><td>${D(p.submitted_at)}</td><td>${sgl}</td></tr>
    <tr><td>HOD (Initiator's department)</td><td>${esc(INIH(p.created_by_role)||'-')}</td><td>${dec('NEED APPROVAL SIGNATURE','wt')}</td><td></td><td>${sgl}</td></tr>
@@ -954,7 +954,7 @@ function pdfHTML(g){
   table{width:100%;border-collapse:collapse}th,td{border:1px solid #9aa5b8;padding:3px 6px;text-align:left;vertical-align:top}th{background:#e8eefc;font-size:10px}.kv th{width:18%}.gt th{background:#e8eefc}
   .gr3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;padding:7px 8px;border:1px solid #9aa5b8}.gr4{display:grid;grid-template-columns:repeat(4,1fr);gap:4px 10px;padding:7px 8px;border:1px solid #9aa5b8}
   .cg{display:flex;align-items:center;font-size:10.5px;padding:2px 4px;border-radius:4px}.cg .ci{margin:0 5px 0 4px}.cg.sel{background:#0b2250;color:#fff;font-weight:700;-webkit-print-color-adjust:exact;print-color-adjust:exact}.cg.sel .ci{background:#fff;border-radius:50%;padding:1px 2px;display:inline-flex}.cg.sel .dt2{border-color:#fff}.cg .tk{margin-left:auto;font-size:17px;line-height:1;color:#7dffb0;padding-left:6px}.dt2{width:9px;height:9px;border-radius:50%;border:1px solid #555;margin-right:5px}.bx{display:inline-block;width:10px;height:10px;border:1.3px solid #0b2250;margin-right:2px;vertical-align:middle}.bx.on{background:#0b2250}
-  .dc{display:inline-block;border:1.5px solid #0b6b3a;color:#0b6b3a;font-weight:800;font-size:9.5px;padding:1px 8px;border-radius:7px}.dc.wt{border-color:#d98a00;color:#8a5200}.dc.no{border-color:#b32017;color:#b32017}
+  .dc{display:inline-block;color:#0b6b3a;font-weight:800;font-size:9.5px;padding:0}.dc.wt{color:#8a5200}.dc.no{color:#b32017}
   .al{border:1px solid #9aa5b8;padding:5px 8px}.ck td{padding:2px 6px}.ck .gh td{background:#e8eefc;font-weight:800;font-size:10px}.ck .c{text-align:center;font-weight:800}.ck .c.g{background:#c9efd8;color:#0b6b3a}.ck .c.r{background:#ffd0d0;color:#a4161a}.ck .c.n{background:#e5e9f5}.it{font-size:10.5px}
   .rs{display:flex;gap:8px;margin:8px 0}.rs span{flex:1;text-align:center;color:#fff;font-weight:800;padding:5px;opacity:.3;letter-spacing:.5px;font-size:10px}.rs span.on{opacity:1}
   .mu{color:#555}.sg{padding:12px 6px}.fnote{margin-top:8px;padding:6px 8px;border:1px solid #9aa5b8;background:#f6f8fd}
