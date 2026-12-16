@@ -136,6 +136,7 @@ td .mut{color:#4a3d00}
 .chipst{display:inline-block;padding:2px 10px;border-radius:12px;font-size:11.5px;font-weight:800;white-space:nowrap}
 .st-pending_hod,.st-pending_manager{background:#ffe2a8;color:#8a5200}.st-active{background:#c9efd8;color:#0b6b3a}.st-expired,.st-denied{background:#ffd0d0;color:#a4161a}
 .st-closed,.st-cancelled{background:#e5e9f5;color:#0b2250}.st-suspended{background:#ffd9b0;color:#8a4a00}.st-draft{background:#e5e9f5;color:#0b2250}
+td.act{white-space:nowrap;text-align:right}.ib{background:#fff;border:1px solid #8a6d12;border-radius:6px;width:32px;height:32px;padding:0;margin-left:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}.ib:hover{background:#fff0a8}.ib.del{border-color:#a4161a}.ib.del:hover{background:#ffe0e0}.ib svg{width:18px;height:18px}
 tr.clk{cursor:pointer}tr.clk:hover td{background:#fff0a8}
 .pp{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:14px}.pp>.card{flex:1;min-width:360px;margin:0}
 .pp h2{font-size:14px;letter-spacing:1.5px;text-transform:uppercase}
@@ -227,7 +228,7 @@ function ppeHTML(){ppeSync();const L=ppeLock();const S=[];(R.categories||[]).for
  ${(R.categories||[]).length&&hidden>0?`<div style="margin-top:8px"><button type="button" class="b l" id="ppeall">${R._ppeAll?'Show only related PPE':'Show all other PPE ('+hidden+')'}</button></div>`:''}
  <div class="mut" style="margin-top:10px">Locked PPE is required for the work category you chose (Helmet and Safety shoes for all work).${why?'<div style="margin-top:6px">'+why+'</div>':''}</div>`}
 function bindPPE(){const b=$('ppebox');if(!b)return;const pa=$('ppeall');if(pa)pa.onclick=()=>{R._ppeAll=!R._ppeAll;b.innerHTML=ppeHTML();bindPPE()};b.querySelectorAll('[data-ppe]').forEach(x=>x.onclick=()=>{const n=x.dataset.ppe;R._px=R._px||[];const k=R._px.indexOf(n);k<0?R._px.push(n):R._px.splice(k,1);ppeSync();touch('ppe');b.innerHTML=ppeHTML();bindPPE()})}
-const ERR={reason_needed:'Please write a reason.',bad_hours:'Choose 1 to 6 hours.',already_pending:'An extension is already waiting for approval.',not_active:'The permit is not active.',permit_not_active:'The permit is not active any more.',bad_outcome:'Choose how to close the permit.',not_found:'Permit not found.',not_allowed:'You are not allowed to do this.',not_allowed_now:'This permit cannot be changed now.',not_found:'Permit not found.',not_draft:'This permit is no longer a draft.',incomplete:'Some details are missing.'};
+const ERR={reason_needed:'Please write a reason.',bad_hours:'Choose 1 to 6 hours.',already_pending:'An extension is already waiting for approval.',not_active:'The permit is not active.',permit_not_active:'The permit is not active any more.',bad_outcome:'Choose how to close the permit.',not_found:'Permit not found.',not_allowed:'You are not allowed to do this.',not_allowed_now:'This permit cannot be changed now.',not_found:'Permit not found.',not_draft:'This permit is no longer a draft.',incomplete:'Some details are missing.',approved_no_edit:'This permit has already been approved by someone, so it can no longer be edited.',reason_required:'Please write the reason (at least 5 letters).'};
 
 /* ================= helpers ================= */
 const $=id=>document.getElementById(id);
@@ -266,16 +267,19 @@ const OWNX=(p)=>{const L=OWN(p&&p.department),h=p&&p.hod_name;return L.filter(n=
 let ME=null,DEPTS=[],PAGE='raise',STEP=1,SUBMIT_RES=null,DRAFTS=[];
 const blank=()=>({id:null,step:1,department:'',location:'',equipment_id:'',contact:'',emp_id:'',reason:'',categories:[],ppe:[],personnel:[],contractor_company:'',persons_count:null,checklist:{},forms:{},controls:{},specific:{}});
 let R=blank();
+const EDIT_KEYS=['department','location','equipment_id','contact','emp_id','reason','categories','ppe','personnel','contractor_company','persons_count','checklist','forms','controls','specific'];
 let dirty={},saveTimer=null,saving=Promise.resolve(),savedAt=null,saveErr=false;
 
 /* ================= autosave ================= */
 function touch(keys){
   (Array.isArray(keys)?keys:[keys]).forEach(k=>dirty[k]=true);
+  if(R.editing){setSaved('Not saved yet - press Save changes',true);return}
   setSaved('Saving…');clearTimeout(saveTimer);saveTimer=setTimeout(flush,900);
 }
 function setSaved(t,err){const e=$('savedtxt');e.textContent=t;e.className='saved'+(err?' err':'')}
 function flush(keepalive){
   clearTimeout(saveTimer);
+  if(R.editing)return saving; /* editing a sent permit: nothing is saved until Save changes, so a half-edited permit is never live */
   saving=saving.then(async()=>{
     const keys=Object.keys(dirty); if(!keys.length) return;
     const row={};keys.forEach(k=>row[k]=R[k]); row.step=STEP;
@@ -301,6 +305,7 @@ function refreshNav(){
 }
 async function loadDrafts(){try{DRAFTS=(await rpc('ptw_drafts'))||[]}catch(e){}}
 async function go(k){
+  if(R.editing&&k!=='raise'){ask('Leave without saving?','Your changes to this permit are not saved yet.','Leave',()=>{R=blank();STEP=1;dirty={};go(k)});return}
   if(Object.keys(dirty).length) await flush();
   PAGE=k; SUBMIT_RES=null; DETAIL=null; DD=null;
   if(k==='drafts') await loadDrafts();
@@ -334,7 +339,7 @@ function renderRaise(){
   if(SUBMIT_RES&&SUBMIT_RES.ok) return `<div class="card"><h2>${ico('aid',26)}Permit sent</h2><div class="msg okm">Permit <b>${esc(SUBMIT_RES.permit_no)}</b> has been sent for approval (${SUBMIT_RES.stage==='pending_hod'?'to the HOD first, then the Manager':'to the Manager'}).</div><button class="b" id="again">Raise another permit</button></div>`;
   const sup=(R.specific||{});
   const steps=`<div class="steps">${['1 Work details','2 Safety checks','3 Review and send'].map((t,i)=>`<button data-s="${i+1}" class="${STEP===i+1?'on':''}">${t}</button>`).join('')}</div>`;
-  const banner=`<div class="banner"><span>Your draft is saved automatically. You can close this page and continue later from My drafts.</span>${R.id?'<button class="b l" id="disc">Discard draft</button>':''}</div>`;
+  const banner=R.editing?`<div class="banner"><span>You are editing permit <b>${esc(R.permit_no||'')}</b>. Nobody has approved it yet. Your changes are saved only when you press Save changes on the last step.</span><button class="b l" id="stopedit">Stop editing</button></div>`:`<div class="banner"><span>Your draft is saved automatically. You can close this page and continue later from My drafts.</span>${R.id?'<button class="b l" id="disc">Discard draft</button>':''}</div>`;
   let body='';
   if(STEP===1){
     const dS=deptSel(),lS=locState();
@@ -342,7 +347,7 @@ function renderRaise(){
     const lsel=`<select class="f" data-lsel data-m="location"><option value="">Select the work area</option>${AREAS().map(a=>`<option ${lS.a===a?'selected':''}>${esc(a)}</option>`).join('')}<option value="__o" ${lS.a==='__o'?'selected':''}>Other (type manually)</option></select>${lS.a?`<input class="f" data-lm data-m="location" placeholder="${lS.a==='__o'?'Type the work location':'Machine / exact spot (optional), e.g. Slitter 2'}" value="${esc(lS.m)}" style="margin-top:6px">`:''}`;
     const hod=(DEPTS.find(d=>d.name===R.department)||{}).hod;
     body=`
-<div class="card"><h2>${ico('general',26)}A. Work details <small>Permit no. is given when you send</small></h2>
+<div class="card"><h2>${ico('general',26)}A. Work details <small>${R.editing?'Permit no. '+esc(R.permit_no||''):'Permit no. is given when you send'}</small></h2>
  <div class="row top">
   <label>Initiator<div class="f ro">${esc(ME.name)} (${esc(roleName(ME))})</div></label>
   <label>Employee ID<input class="f" data-f="emp_id" value="${esc(R.emp_id)}"></label>
@@ -392,7 +397,7 @@ function renderRaise(){
  ${row('PPE',esc(R.ppe.join(', ')))}
  ${row('Safety checks',(()=>{const s=fSummary();return s.notok?'<span style="color:#a4161a">'+s.notok+' answered NO - STOP WORK</span>':(s.open||s.pend)?'<span style="color:#8a5200">ACTION REQUIRED ('+s.open+' unanswered)</span>':'<span style="color:#0b6b3a">ACCEPTABLE - 16 of 16 answered</span>'})())}
 </div></div>
-<div style="display:flex;justify-content:space-between"><button class="b l" data-s="2">&larr; Back</button><button class="b" id="send">Send for approval</button></div>`;
+<div style="display:flex;justify-content:space-between"><button class="b l" data-s="2">&larr; Back</button><button class="b" id="send">${R.editing?'Save changes':'Send for approval'}</button></div>`;
   }
   return banner+steps+body;
 }
@@ -459,8 +464,18 @@ function bindRaise(){
   const dc=$('disc'); if(dc) dc.onclick=()=>ask('Discard this draft?','The draft will be removed from My drafts.','Discard',async()=>{
     try{await rpc('ptw_discard',{p_id:R.id})}catch(e){toast(e.message);return}
     R=blank();STEP=1;dirty={};savedAt=null;await loadDrafts();refreshNav();render();toast('Draft discarded.')});
+  const se=$('stopedit'); if(se) se.onclick=()=>go('status');
   const sd=$('send'); if(sd) sd.onclick=async()=>{
     R._att=R._att||{};R._att[1]=R._att[2]=true;
+    if(R.editing){
+      sd.disabled=true; sd.textContent='Saving…';
+      try{ const row={};EDIT_KEYS.forEach(k=>row[k]=R[k]);
+        const res=await rpc('ptw_edit_done',{p_id:R.id,p_row:row});
+        if(res&&res.ok){ const no=res.permit_no; R=blank();STEP=1;dirty={};savedAt=null; toast('Permit '+no+' updated.'); await go('status'); return }
+        SUBMIT_RES=(res&&res.error==='incomplete')?res:{ok:false,message:ERR[res&&res.error]||'Could not save the changes.'};
+      }catch(e){ SUBMIT_RES={ok:false,message:e.message} }
+      render(); window.scrollTo(0,0); return;
+    }
     if(!R.id){ SUBMIT_RES={ok:false,error:'incomplete',missing:['Department','Work location / machine','Reason and scope of work','Contact','Work category','Personnel','PPE']}; render(); return }
     sd.disabled=true; sd.textContent='Sending…';
     try{ await flush(); if(saveErr) throw new Error('Could not save your draft - check your internet and try again.');
@@ -719,11 +734,27 @@ function checkForm(k){
 /* ================= Approvals, Permit Status, History, permit view ================= */
 let DETAIL=null,DD=null,APPR_N=0,TICK=null;
 const STAT={draft:'Draft',pending_hod:'Waiting for HOD',pending_manager:'Waiting for Manager',active:'Active',expired:'Expired',closed:'Closed',suspended:'Suspended',cancelled:'Cancelled',denied:'Denied'};
-const EVL={submitted:'Sent for approval',hod_approved:'Approved by HOD',activated:'Approved by Manager - work started',activated_override:'Approved by Manager for the HOD',denied:'Denied',extension_requested:'Extension requested',extension_hod_approved:'Extension approved by HOD',extension_approved:'Extension approved by Manager',extension_approved_override:'Extension approved by Manager for the HOD',extension_denied:'Extension denied',auto_closed:'Closed automatically at the end of its time',closed_closed:'Closed - work completed',closed_suspended:'Suspended',closed_cancelled:'Cancelled',reauthorise_requested:'Sent again for approval'};
+const EVL={submitted:'Sent for approval',hod_approved:'Approved by HOD',activated:'Approved by Manager - work started',activated_override:'Approved by Manager for the HOD',denied:'Denied',extension_requested:'Extension requested',extension_hod_approved:'Extension approved by HOD',extension_approved:'Extension approved by Manager',extension_approved_override:'Extension approved by Manager for the HOD',extension_denied:'Extension denied',auto_closed:'Closed automatically at the end of its time',closed_closed:'Closed - work completed',closed_suspended:'Suspended',closed_cancelled:'Cancelled',reauthorise_requested:'Sent again for approval',edited:'Edited before approval'};
 function catDots(a){return (a||[]).map(n=>{const c=CATS.find(x=>x[0]===n);return `<span class="stripe-chip" title="${esc(n)}" style="background:${c?c[1]:'#999'}"></span>`}).join('')}
 function stChip(s){return `<span class="chipst st-${s}">${STAT[s]||s}</span>`}
 function leftTxt(v){if(!v)return '';const ms=new Date(v)-Date.now();if(ms<=0)return 'Time is over';const m=Math.floor(ms/60000),h=Math.floor(m/60);return h+' h '+String(m%60).padStart(2,'0')+' min left'}
 async function refreshApprCount(){try{const a=await rpc('ptw_list',{p_scope:'approvals'});APPR_N=(a||[]).length;refreshNav()}catch(e){}}
+const ICON_EDIT='<svg viewBox="0 0 24 24" fill="none" stroke="#5a4300" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>';
+const ICON_DEL='<svg viewBox="0 0 24 24" fill="none" stroke="#a4161a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/></svg>';
+/* Edit: only before anyone has approved (the server checks this too). The raiser, or an Administrator / Manager. */
+const canEditRow=r=>!r.approved&&['pending_hod','pending_manager'].includes(r.status)&&(ME.is_manager||(r.created_by||'').toLowerCase()===(ME.username||'').toLowerCase());
+async function openEdit(id){
+  try{const g=await rpc('ptw_get',{p_id:id}); if(!g||!g.ok) throw new Error(ERR[g&&g.error]||'Could not open');
+    const p=g.permit; if(p.mgr_at||p.override_by||(p.hod_at&&(p.hod_user||'').toLowerCase()!==(p.created_by||'').toLowerCase())) throw new Error(ERR.approved_no_edit);
+    if(!['pending_hod','pending_manager'].includes(p.status)) throw new Error(ERR.not_draft);
+    R=Object.assign(blank(),{id:p.id,editing:true,permit_no:p.permit_no,department:p.department||'',location:p.location||'',equipment_id:p.equipment_id||'',contact:p.contact||'',emp_id:p.emp_id||'',reason:p.reason||'',
+      categories:p.categories||[],ppe:p.ppe||[],personnel:p.personnel||[],contractor_company:p.contractor_company||'',persons_count:p.persons_count,checklist:p.checklist||{},forms:p.forms||{},controls:p.controls||{},specific:p.specific||{}});
+    STEP=1; dirty={}; savedAt=null; SUBMIT_RES=null; PAGE='raise'; refreshNav(); render(); setSaved('Editing - not saved yet')
+  }catch(e){toast(e.message)}}
+/* Delete: Administrator / Manager only. The permit leaves every list; the record and a reason stay in the database. */
+function deletePermit(id,no){
+  askForm('Delete permit '+(no||''),`<div class="msg err" style="margin-bottom:8px">The permit disappears from all lists. If it is active, the work must stop.</div><label style="color:var(--gold2);font-weight:600;display:flex">Reason<textarea id="mtext"></textarea></label>`,'Delete',()=>{const v=$('mtext').value.trim();return v.length<5?{err:'Please write the reason (at least 5 letters).'}:{v}},
+    async v=>{try{const r=await rpc('ptw_delete',{p_id:id,p_reason:v.v});if(!r||!r.ok)throw new Error(ERR[r&&r.error]||'Could not delete');toast('Permit '+(r.permit_no||'')+' deleted.');refreshApprCount();loadList('status')}catch(e){toast(e.message)}})}
 async function loadList(page){
   const p=$('page');
   try{
@@ -732,8 +763,10 @@ async function loadList(page){
     if(page==='approvals'){APPR_N=rows.length;refreshNav()}
     const empty={approvals:'Nothing is waiting for your approval.',status:'No permits raised yet. A permit appears here as soon as it is raised.',active:'There are no active permits now. A permit becomes active after HOD and Manager approve it.',history:'No closed permits yet.'}[page];
     const head={approvals:'Approvals',status:'Permit Status',active:'Active permits',history:'History'}[page];
-    p.innerHTML=`<div class="card"><h2>${ico(page==='approvals'?'aid':page==='status'?'cone':page==='active'?'helmet':'gauge',26)}${head} <small>${rows.length} permit(s). Tap a row to open</small></h2>${rows.length?`<table><thead><tr><th>Permit no.</th><th>Work</th><th>Department</th><th>Location</th><th>Category</th><th>Status</th><th>${page==='history'?'Closed':'Valid until'}</th></tr></thead><tbody>${rows.map(r=>`<tr class="clk" data-pid="${r.id}"><td><b>${esc(r.permit_no||'-')}</b></td><td>${esc((r.reason||'').slice(0,70))}</td><td>${esc(r.department||'')}</td><td>${esc(r.location||'')}</td><td>${catDots(r.categories)}</td><td>${stChip(r.status)}${r.pending_ext?' <span class="chipst st-pending_hod">+'+r.pending_ext.hours+' h extension</span>':''}</td><td>${page==='history'?fmtDT(r.closed_at):(r.valid_until?fmtDT(r.valid_until)+'<br><span class="mut" style="color:#5a4a10">'+leftTxt(r.valid_until)+'</span>':'-')}</td></tr>`).join('')}</tbody></table>`:`<div class="empty">${empty}</div>`}</div>`;
+    p.innerHTML=`<div class="card"><h2>${ico(page==='approvals'?'aid':page==='status'?'cone':page==='active'?'helmet':'gauge',26)}${head} <small>${rows.length} permit(s). Tap a row to open</small></h2>${rows.length?`<table><thead><tr><th>Permit no.</th><th>Work</th><th>Department</th><th>Location</th><th>Category</th><th>Status</th><th>${page==='history'?'Closed':'Valid until'}</th>${page==='status'?'<th></th>':''}</tr></thead><tbody>${rows.map(r=>`<tr class="clk" data-pid="${r.id}"><td><b>${esc(r.permit_no||'-')}</b></td><td>${esc((r.reason||'').slice(0,70))}</td><td>${esc(r.department||'')}</td><td>${esc(r.location||'')}</td><td>${catDots(r.categories)}</td><td>${stChip(r.status)}${r.pending_ext?' <span class="chipst st-pending_hod">+'+r.pending_ext.hours+' h extension</span>':''}</td><td>${page==='history'?fmtDT(r.closed_at):(r.valid_until?fmtDT(r.valid_until)+'<br><span class="mut" style="color:#5a4a10">'+leftTxt(r.valid_until)+'</span>':'-')}</td>${page==='status'?`<td class="act">${canEditRow(r)?`<button class="ib" title="Edit" data-edit="${r.id}">${ICON_EDIT}</button>`:''}${ME.is_manager?`<button class="ib del" title="Delete" data-delp="${r.id}" data-no="${esc(r.permit_no||'')}">${ICON_DEL}</button>`:''}</td>`:''}</tr>`).join('')}</tbody></table>`:`<div class="empty">${empty}</div>`}</div>`;
     p.querySelectorAll('[data-pid]').forEach(tr=>tr.onclick=()=>openDetail(tr.dataset.pid));
+    p.querySelectorAll('[data-edit]').forEach(b=>b.onclick=e=>{e.stopPropagation();openEdit(b.dataset.edit)});
+    p.querySelectorAll('[data-delp]').forEach(b=>b.onclick=e=>{e.stopPropagation();deletePermit(b.dataset.delp,b.dataset.no)});
   }catch(e){if(PAGE===page)p.innerHTML='<div class="card"><div class="msg err">Could not load: '+esc(e.message)+'</div></div>'}
 }
 /* ---- Sample permit: filled example for training, never saved ---- */
