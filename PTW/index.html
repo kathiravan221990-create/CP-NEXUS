@@ -208,7 +208,7 @@ const CATS=[
 const PPE=[['Helmet','helmet'],['Safety shoes','shoe'],['Gloves','glove'],['Welding shield','shield'],['Goggles','goggle'],['Face shield','face'],['Ear plug','ear'],['Respirator','mask'],['Harness','harness'],['Reflective jacket','vest'],['Chemical PPE','flask'],['Other','dots']];
 const PPETYPE={Gloves:{'Hot work':'Hot (heat-resistant)','Electrical':'Electrical (insulated)','Work at height':'General / leather','Confined space':'Chemical-resistant','Excavation':'General / leather','Lifting and rigging':'General / leather','LOTO / energy isolation':'General / leather','Guard removal':'Cut-resistant','Line breaking':'Chemical-resistant','Roof work':'General / leather','Contractor/Civil Work':'General / leather'},
  Respirator:{'Hot work':'Welding fume','Confined space':'Air-line / SCBA','Line breaking':'Half-face, cartridge','Excavation':'Dust mask (N95)','Contractor/Civil Work':'Dust mask (N95)'}};
-function ppeTypes(n,cats){const m=PPETYPE[n];if(!m)return '';const o=[];(cats||[]).forEach(c=>{const t=m[c];if(t&&!o.includes(t))o.push(t)});return o.length?o.join(', '):(n==='Gloves'?'General / leather':'Dust mask (N95)')}
+function ppeTypes(n,cats){const m=PPETYPE[n];if(!m)return '';const o=n==='Gloves'?['Electrical (insulated)','Cut-resistant']:[];(cats||[]).forEach(c=>{const t=m[c];if(t&&!o.includes(t))o.push(t)});return o.length?o.join(', '):'Dust mask (N95)'}
 const PPEBASE=['Helmet','Safety shoes'];
 const PPEREQ={'Hot work':['Gloves','Welding shield','Goggles'],'Electrical':['Gloves','Goggles','Face shield'],'Work at height':['Harness','Gloves'],'Confined space':['Respirator','Harness'],
  'Excavation':['Gloves','Reflective jacket'],'Lifting and rigging':['Gloves','Reflective jacket'],'LOTO / energy isolation':['Gloves'],'Guard removal':['Gloves','Goggles'],
@@ -606,8 +606,8 @@ const FITEMS={
  3:['PPE provided','helmet',null,'The PPE ticked in section D is issued, in good condition and being worn.','PPE is the last barrier when other controls fail.','Supervisor confirms at the work site.'],
  4:['Barricade and signs','cone',null,'The area is barricaded, warning boards are up, and people cannot walk in. Floor below is covered or closed for overhead work.','Protects other people who are not part of the job.','Supervisor confirms at the work site.'],
  5:['Safe access','ladder',null,'Ladder, scaffold or platform is sound and secured, with safe entry and exit and clear walkways.','Falls and trips are common and serious.','Supervisor confirms at the work site.'],
- 6:['Portable tools inspected','wrench',null,'Tools, cables, hoses, cylinders and lifting tackle are checked and in good condition. No damaged cords or leaking hoses.','A faulty tool fails exactly when it is loaded or live.','Supervisor confirms at the work site.'],
- 7:['Carry out risk management','warn',null,'Job steps, hazards, risk rating and controls are written down, and the risk left after controls is acceptable.','Writing the job step by step finds hazards that were not obvious.','Supervisor confirms at the work site.'],
+ 6:['Inspect portable tools','wrench',null,'Tools, cables, hoses, cylinders and lifting tackle are checked and in good condition. No damaged cords or leaking hoses.','A faulty tool fails exactly when it is loaded or live.','Supervisor confirms at the work site.'],
+ 7:['Carry out risk assessment','warn',null,'Job steps, hazards, risk rating and controls are written down, and the risk left after controls is acceptable.','Writing the job step by step finds hazards that were not obvious.','Supervisor confirms at the work site.'],
  8:['Fire extinguisher / watch','ext',null,'The right extinguisher is at the spot. For hot work a fire watcher is assigned and stays after the work ends.','Sparks and hot metal can start a fire minutes later.','Supervisor confirms at the work site.'],
  9:['Combustibles removed','hot',null,'Oil, paper, cartons and flammable liquids are moved away or covered so sparks cannot reach them.','Most hot work fires start in material nobody moved.','Supervisor confirms at the work site.'],
  11:['Electrical isolation','bolt',null,'Power to the work equipment is switched off and proved dead before work starts. Feed points are identified.','Live parts cause shock and burns even at normal voltage.','Supervisor and electrician confirm at the panel.'],
@@ -1009,7 +1009,7 @@ function pdfHTML(g){
   // ---- page 2: category guide and signatures
   const gcard=n=>{const c=CATS.find(x=>x[0]===n),G=GUIDE[n]||['',[]],on=cats.includes(n);
     return `<div class="c4${on?' on':''}"><div class="l4">${on?'<em>&#10004; THIS PERMIT</em>':''}<span>${ico(c[2],52)}</span><b>${esc(n)}</b><i style="background:${c[1]}"></i></div><div class="r4"><h6>${esc(G[0])}</h6><ul>${G[1].slice(0,5).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div></div>`};
-  const sgn=(who,name)=>`<div class="sl2"><div class="ln"></div><b>${name}</b><span>${who}</span></div>`;
+  const sgn=(who)=>`<div class="sl2"><div class="ln"></div><b>${who}</b></div>`;
   const inih=INIH(p.created_by_role);
   const othL=[];
   if(inih&&inih!==(p.hod_name||g.hod))othL.push([inih,'Initiator\'s department']);
@@ -1021,7 +1021,7 @@ function pdfHTML(g){
   const toolsShort=((tOn.length?'Inspected: '+tOn.join('; ')+'. ':'')+(((cl[6]||{}).tools_other||'').trim()?'Other: '+(cl[6].tools_other||'').trim()+'. ':''))||'None recorded.';
   const closureP=sec('G. CLOSURE - TO BE SIGNED WHEN THE WORK ENDS',`<table class="kv cmp"><tr><th>Outcome</th><td>${[['closed','Closed'],['suspended','Suspended'],['cancelled','Cancelled'],['auto_closed','Auto-closed (expired)']].map(([v,l])=>`${box(oc===v||(v==='closed'&&oc==='closed_after_expiry'))} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${oc?` <span class="mu">on ${D(p.closed_at)} by ${esc(p.closed_by||'system')}</span>`:''}</td></tr>
    <tr><th>Closure checks</th><td>${[['work_completed','Work completed'],['area_safe','Area clean and safe'],['locks_removed','Locks and tags removed'],['tools_removed','Tools removed']].map(([k,l])=>`${box(cd[k])} ${l}`).join('&nbsp;&nbsp;&nbsp;')}${cd.remarks?' <span class="mu">Remarks: '+esc(cd.remarks)+'</span>':''}</td></tr>
-   <tr><th>Closure signature</th><td><div class="clsg"><div><span class="cl"></span>Area Owner / HOD: ${hodNm}</div><div><span class="cl"></span>Safety Co-ordinator: ${esc(p.mgr_name||'Manager')}</div></div></td></tr></table>`);
+   <tr><th>Closure signature</th><td><div class="clsg"><div><span class="cl"></span>Area Owner / HOD</div><div><span class="cl"></span>Safety Co-ordinator</div></div></td></tr></table>`);
   const page2=`<div class="pg t">${hdr(2)}
    ${sec('F. WORK CATEGORY GUIDE - MOST IMPORTANT THINGS FOR EVERY CATEGORY',`<div class="g4">${CATS.map(([n])=>gcard(n)).join('')}</div>`)}
    ${sec('TOOLS INSPECTED (checklist item '+FNO[6]+')',`<div class="al clamp3 tin">${esc(toolsShort)}</div>`)}
